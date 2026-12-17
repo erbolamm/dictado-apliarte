@@ -1,33 +1,82 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Política de privacidad — Dictado ApliArte para macOS</title>
   <meta name="description" content="Política de privacidad de Dictado ApliArte para macOS: 100 % procesamiento local, cero telemetría, cero servidores remotos y sin recopilación de datos personales.">
+  <meta name="theme-color" content="#fdfdfd" id="metaThemeColor">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/favicon-512.png">
+  <link rel="apple-touch-icon" href="assets/favicon-512.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="Dictado ApliArte">
+  <meta property="og:title" content="Política de privacidad — Dictado ApliArte para macOS">
+  <meta property="og:description" content="100 % procesamiento local, cero telemetría, cero servidores remotos y sin recopilación de datos personales.">
+  <meta property="og:image" content="assets/imagen-compartir-web-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Política de privacidad — Dictado ApliArte para macOS">
+  <meta name="twitter:description" content="100 % procesamiento local, cero telemetría y sin recopilación de datos personales.">
+  <meta name="twitter:image" content="assets/imagen-compartir-web-1200x630.png">
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dictado-apliarte-theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          var meta = document.getElementById('metaThemeColor');
+          if (meta) meta.setAttribute('content', '#303030');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
   <style>
     :root {
-      --bg: #0b0d12;
-      --surface: #141821;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #f3f5f9;
-      --muted: #a6b0c3;
-      --accent: #34d399;
-      --teal: #38bdf8;
+      --brand-blue: #005fa9;
+      --brand-navy: #00467b;
+      --brand-cyan: #5ecef5;
+      --brand-glow: #8fd5fa;
+      --brand-warm: #e8955e;
+
+      /* Light Mode by default (ApliArte Brand Kit) */
+      --bg: #fdfdfd;
+      --bg-radial: rgba(94, 206, 245, 0.14);
+      --surface: #ffffff;
+      --surface-elevated: #f3f7fb;
+      --surface-glass: rgba(253, 253, 253, 0.92);
+      --border: #d9d9d9;
+      --border-strong: #a6a6a6;
+
+      --text: #303030;
+      --muted: #5a5a5a;
+      --accent: #005fa9;
+
       --radius: 16px;
-      --max-w: 780px;
+      --max-w: 820px;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     }
 
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #f6f8fb;
-        --surface: #ffffff;
-        --border: rgba(15, 23, 42, 0.1);
-        --text: #0f172a;
-        --muted: #475569;
-        --accent: #059669;
-        --teal: #0284c7;
-      }
+    html[data-theme="dark"] {
+      /* Dark Mode (ApliArte Brand Kit: #303030 base, #00467b surfaces, #fdfdfd text) */
+      --bg: #303030;
+      --bg-radial: rgba(0, 95, 169, 0.28);
+      --surface: #00467b;
+      --surface-elevated: #005fa9;
+      --surface-glass: rgba(0, 70, 123, 0.94);
+      --border: rgba(94, 206, 245, 0.25);
+      --border-strong: rgba(143, 213, 250, 0.55);
+
+      --text: #fdfdfd;
+      --muted: #d9d9d9;
+      --accent: #5ecef5;
     }
 
     * { box-sizing: border-box; }
@@ -35,31 +84,49 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image: radial-gradient(800px 380px at 50% -80px, var(--bg-radial), transparent 70%);
       color: var(--text);
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
     }
 
-    a { color: var(--teal); text-decoration: none; }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
     a:hover { text-decoration: underline; }
+
+    :focus-visible {
+      outline: 2px solid var(--brand-cyan);
+      outline-offset: 2px;
+    }
 
     .container {
       max-width: var(--max-w);
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
     }
 
-    header {
-      padding: 20px 0;
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
 
     .nav {
+      min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+      flex-wrap: wrap;
+      padding: 10px 0;
     }
 
     .brand {
@@ -69,22 +136,49 @@
       font-weight: 700;
       color: var(--text);
     }
+    .brand:hover { text-decoration: none; }
 
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: block;
+      object-fit: contain;
     }
 
-    main {
-      padding: 44px 0 56px;
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
     }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+    .icon-btn:active { transform: scale(0.97); }
+    .icon-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+    main { padding: 48px 0 56px; }
 
     h1 {
       margin: 0 0 12px;
-      font-size: clamp(1.8rem, 4vw, 2.4rem);
-      letter-spacing: -0.02em;
+      font-size: clamp(1.85rem, 4vw, 2.5rem);
+      letter-spacing: -0.025em;
     }
 
     .lead {
@@ -103,14 +197,13 @@
 
     h2 {
       margin: 0 0 10px;
-      font-size: 1.18rem;
+      font-size: 1.15rem;
     }
 
     p {
       margin: 0 0 10px;
       color: var(--muted);
     }
-
     p:last-child { margin-bottom: 0; }
 
     ul {
@@ -127,25 +220,49 @@
     }
 
     footer {
-      padding: 24px 0 40px;
+      padding: 28px 0 42px;
       border-top: 1px solid var(--border);
       color: var(--muted);
       font-size: 0.88rem;
+    }
+
+    .footer-inner {
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 14px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
   </style>
 </head>
 <body>
-  <header>
+  <header class="site-header">
     <div class="container nav">
       <a class="brand" href="index.html">
-        <span class="brand-dot" aria-hidden="true"></span>
+        <img class="brand-logo" src="assets/logo-apliarte-original.svg" alt="Logotipo de ApliArte" width="28" height="28">
         <span>Dictado ApliArte para macOS</span>
       </a>
-      <a href="index.html">← Volver al inicio</a>
+      <div class="nav-actions">
+        <a href="index.html">← Volver al inicio</a>
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema">
+          <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zM4.22 5.64a1 1 0 0 1 1.42-1.42l1.41 1.42a1 1 0 0 1-1.41 1.41L4.22 5.64zm12.73 12.72a1 1 0 0 1 1.41-1.41l1.42 1.41a1 1 0 1 1-1.42 1.42l-1.41-1.42zM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1zm17 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1zM5.64 19.78a1 1 0 0 1-1.42-1.42l1.42-1.41a1 1 0 0 1 1.41 1.41l-1.41 1.42zM18.36 7.05a1 1 0 0 1-1.41-1.41l1.41-1.42a1 1 0 1 1 1.42 1.42l-1.42 1.41z"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -212,19 +329,56 @@
     </section>
   </main>
 
-  <footer class="container">
-    <span>Dictado ApliArte · ApliArte · 100 % local</span>
-    <a href="index.html">Volver a la página principal</a>
+  <footer>
+    <div class="container footer-inner">
+      <span>Dictado ApliArte · ApliArte · 100 % local</span>
+      <div class="footer-links">
+        <a href="index.html">Inicio</a>
+        <a href="https://erbolamm.github.io/oficina-apliarte/">Oficina ApliArte</a>
+        <a href="https://erbolamm.github.io/FabricaDeAgentesApliarte/">Fábrica de Agentes</a>
+        <a href="https://apliarte.com">apliarte.com</a>
+        <a href="https://ia.apliarte.com">ia.apliarte.com</a>
+        <a href="https://github.com/erbolamm">GitHub</a>
+        <a href="https://www.youtube.com/@erbolammapliarte">YouTube</a>
+        <a href="https://www.twitch.tv/apliarte">Twitch</a>
+      </div>
+    </div>
   </footer>
+
   <script>
     (function () {
-      var h = window.location.hostname;
-      if (!h.endsWith('.github.io')) return;
-      var owner = h.slice(0, -'.github.io'.length);
-      var repo = window.location.pathname.split('/').filter(Boolean)[0];
-      if (!owner || !repo) return;
-      var base = 'https://github.com/' + owner + '/' + repo;
-      document.querySelectorAll('a[data-gh-path]').forEach(function (a) { a.href = base + a.dataset.ghPath; });
+      var host = window.location.hostname;
+      if (host.endsWith('.github.io')) {
+        var owner = host.slice(0, -'.github.io'.length);
+        var repo = window.location.pathname.split('/').filter(Boolean)[0];
+        if (owner && repo) {
+          var base = 'https://github.com/' + owner + '/' + repo;
+          document.querySelectorAll('a[data-gh-path]').forEach(function (a) {
+            a.href = base + a.dataset.ghPath;
+          });
+        }
+      }
+
+      var root = document.documentElement;
+      var metaTheme = document.getElementById('metaThemeColor');
+      var toggle = document.getElementById('themeToggle');
+      var sun = document.getElementById('themeIconSun');
+      var moon = document.getElementById('themeIconMoon');
+
+      function syncThemeIcons() {
+        var isDark = root.getAttribute('data-theme') === 'dark';
+        sun.style.display = isDark ? 'block' : 'none';
+        moon.style.display = isDark ? 'none' : 'block';
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#303030' : '#fdfdfd');
+      }
+      syncThemeIcons();
+
+      toggle.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        syncThemeIcons();
+        try { localStorage.setItem('dictado-apliarte-theme', next); } catch (e) {}
+      });
     })();
   </script>
 </body>

@@ -1,108 +1,308 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dictado ApliArte para macOS — Dictado local con Whisper y lectura del portapapeles</title>
-  <meta name="description" content="Aplicación gratuita y de código abierto para macOS: dictado local por voz con Whisper sin robar foco, lectura del portapapeles en español y 100 % privada.">
+  <meta name="description" content="Aplicación gratuita y de código abierto para macOS: dictado local por voz con Whisper sin robar el foco, lectura del portapapeles en español y 100 % privada.">
+  <meta name="theme-color" content="#fdfdfd" id="metaThemeColor">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/favicon-512.png">
+  <link rel="apple-touch-icon" href="assets/favicon-512.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="Dictado ApliArte">
+  <meta property="og:title" content="Dictado ApliArte para macOS — Dictado local con Whisper">
+  <meta property="og:description" content="Dicta en cualquier editor sin perder el foco y escucha el texto copiado en español bajo demanda. 100 % local, gratuito y de código abierto (MIT).">
+  <meta property="og:image" content="assets/imagen-compartir-web-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Dictado ApliArte para macOS — ApliArte">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Dictado ApliArte para macOS — Dictado local con Whisper">
+  <meta name="twitter:description" content="Dictado local por voz con whisper.cpp sin robar foco y lectura del portapapeles en español. Cero nube, cero telemetría.">
+  <meta name="twitter:image" content="assets/imagen-compartir-web-1200x630.png">
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dictado-apliarte-theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          var meta = document.getElementById('metaThemeColor');
+          if (meta) meta.setAttribute('content', '#303030');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
   <style>
     :root {
-      --bg: #0b0d12;
-      --surface: #141821;
-      --surface-alt: #1b2130;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #f3f5f9;
-      --muted: #a6b0c3;
-      --accent: #34d399;
-      --accent-strong: #10b981;
-      --accent-ink: #042217;
-      --teal: #38bdf8;
-      --code-bg: #0d1119;
+      --brand-blue: #005fa9;
+      --brand-navy: #00467b;
+      --brand-cyan: #5ecef5;
+      --brand-glow: #8fd5fa;
+      --brand-warm: #e8955e;
+      --brand-sky-soft: rgba(94, 206, 245, 0.14);
+      --accent-gradient: linear-gradient(135deg, #005fa9 0%, #5ecef5 100%);
+
+      /* Light Mode by default (ApliArte Brand Kit) */
+      --bg: #fdfdfd;
+      --bg-radial: rgba(94, 206, 245, 0.14);
+      --surface: #ffffff;
+      --surface-elevated: #f3f7fb;
+      --surface-glass: rgba(253, 253, 253, 0.92);
+      --border: #d9d9d9;
+      --border-strong: #a6a6a6;
+
+      --text: #303030;
+      --muted: #5a5a5a;
+      --accent: #005fa9;
+      --accent-ink: #fdfdfd;
+      --success: #005fa9;
+      --recording: #e8955e;
+      --code-bg: #f4f7fa;
+
       --radius: 16px;
-      --max-w: 980px;
+      --radius-sm: 10px;
+      --max-w: 1080px;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     }
 
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #f6f8fb;
-        --surface: #ffffff;
-        --surface-alt: #eef2f7;
-        --border: rgba(15, 23, 42, 0.1);
-        --text: #0f172a;
-        --muted: #475569;
-        --accent: #059669;
-        --accent-strong: #047857;
-        --accent-ink: #ffffff;
-        --teal: #0284c7;
-        --code-bg: #f1f5f9;
-      }
+    html[data-theme="dark"] {
+      /* Dark Mode (ApliArte Brand Kit: #303030 base, #00467b surfaces, #fdfdfd text) */
+      --bg: #303030;
+      --bg-radial: rgba(0, 95, 169, 0.28);
+      --surface: #00467b;
+      --surface-elevated: #005fa9;
+      --surface-glass: rgba(0, 70, 123, 0.94);
+      --border: rgba(94, 206, 245, 0.25);
+      --border-strong: rgba(143, 213, 250, 0.55);
+
+      --text: #fdfdfd;
+      --muted: #d9d9d9;
+      --accent: #5ecef5;
+      --accent-ink: #303030;
+      --success: #5ecef5;
+      --recording: #e8955e;
+      --code-bg: #303030;
     }
 
     * { box-sizing: border-box; }
 
+    html { scroll-behavior: smooth; }
+
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 460px at 50% -80px, var(--bg-radial), transparent 70%);
       color: var(--text);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
 
     a {
-      color: var(--teal);
+      color: var(--accent);
       text-decoration: none;
+      transition: color 150ms ease;
     }
     a:hover { text-decoration: underline; }
+
+    :focus-visible {
+      outline: 2px solid var(--brand-cyan);
+      outline-offset: 2px;
+    }
 
     .container {
       max-width: var(--max-w);
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
     }
 
-    header {
-      padding: 20px 0;
+    /* Sticky Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
 
     .nav {
+      min-height: 68px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
+      padding: 10px 0;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.05rem;
+      gap: 12px;
       color: var(--text);
+      font-weight: 700;
+      font-size: 1.02rem;
+      letter-spacing: -0.01em;
+    }
+    .brand:hover { text-decoration: none; }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: block;
+      object-fit: contain;
     }
 
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
+    .brand-tag {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--brand-sky-soft);
+      border: 1px solid var(--border);
+      color: var(--accent);
     }
 
     .nav-links {
       display: flex;
-      gap: 20px;
+      align-items: center;
+      gap: 22px;
       font-size: 0.92rem;
     }
 
-    .nav-links a { color: var(--muted); }
-    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-links a {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      text-decoration: none;
+    }
 
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+    .icon-btn:active { transform: scale(0.97); }
+    .icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
+
+    .btn-primary,
+    .btn-secondary,
+    .btn-nav {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active,
+    .btn-nav:active {
+      transform: scale(0.97);
+    }
+
+    .btn-nav {
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      background: var(--brand-blue);
+      color: #fdfdfd;
+    }
+    .btn-nav:hover {
+      background: var(--brand-navy);
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      padding: 14px 24px;
+      font-size: 0.98rem;
+      background: var(--accent-gradient);
+      color: #fdfdfd;
+      border-color: rgba(94, 206, 245, 0.35);
+      box-shadow: 0 0 14px rgba(94, 206, 245, 0.35);
+    }
+    .btn-primary:hover {
+      background: var(--brand-navy);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      padding: 14px 22px;
+      font-size: 0.98rem;
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .btn-secondary:hover {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      text-decoration: none;
+    }
+
+    /* Hero */
     .hero {
-      padding: 64px 0 44px;
-      text-align: center;
+      padding: 64px 0 48px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 40px;
+      align-items: center;
+    }
+
+    .hero-app-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .hero-app-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      display: block;
+      object-fit: cover;
+      background: var(--surface);
     }
 
     .badge {
@@ -114,170 +314,390 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.85rem;
-      font-weight: 500;
-      margin-bottom: 20px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--brand-warm);
     }
 
     h1 {
-      margin: 0 auto 16px;
-      font-size: clamp(2rem, 5vw, 3.1rem);
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-      max-width: 760px;
+      margin: 0 0 16px;
+      font-size: clamp(2.1rem, 4.4vw, 3.25rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+
+    .text-accent {
+      background: var(--accent-gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    html[data-theme="dark"] .text-accent {
+      background: none;
+      color: var(--brand-cyan);
     }
 
     .subtitle {
-      margin: 0 auto 28px;
-      max-width: 660px;
-      font-size: 1.12rem;
+      margin: 0 0 28px;
+      font-size: 1.08rem;
       color: var(--muted);
+      max-width: 560px;
     }
 
-    .pill-preview {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: #141416;
-      color: #e5e7eb;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-      margin-bottom: 30px;
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
-
-    .pill-preview svg {
-      width: 16px;
-      height: 16px;
-      fill: currentColor;
-      opacity: 0.88;
-    }
-
-    .actions {
+    .hero-actions {
       display: flex;
-      justify-content: center;
-      gap: 12px;
       flex-wrap: wrap;
-    }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 14px 24px;
-      border-radius: 12px;
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 1rem;
-      transition: background 0.15s ease, transform 0.15s ease;
-    }
-
-    .btn-primary:hover {
-      background: var(--accent-strong);
-      text-decoration: none;
-      transform: translateY(-1px);
-    }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px 22px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 1rem;
-    }
-
-    .btn-secondary:hover {
-      background: var(--surface-alt);
-      text-decoration: none;
+      gap: 12px;
+      margin-bottom: 16px;
     }
 
     .req-note {
-      margin-top: 14px;
-      font-size: 0.86rem;
+      margin: 0;
+      font-size: 0.85rem;
       color: var(--muted);
     }
 
-    section {
-      padding: 40px 0;
+    /* Interactive macOS Pill Mockup */
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .stage-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .traffic-lights {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .traffic-lights span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--border-strong);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .pill-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 8px 6px;
+    }
+
+    .macos-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #303030;
+      color: #fdfdfd;
+      border: 1px solid rgba(94, 206, 245, 0.35);
+      box-shadow: 0 10px 24px rgba(0, 70, 123, 0.22);
+      transition: border-color 180ms ease;
+    }
+
+    .macos-pill[data-state="recording"] {
+      border-color: var(--brand-warm);
+    }
+    .macos-pill[data-state="speaking"] {
+      border-color: var(--brand-cyan);
+    }
+
+    .pill-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--brand-cyan);
+      flex-shrink: 0;
+      transition: background-color 160ms ease, transform 160ms var(--ease-out);
+    }
+
+    .macos-pill[data-state="recording"] .pill-dot {
+      background: var(--recording);
+      animation: pulse-dot 1.1s ease-in-out infinite;
+    }
+    .macos-pill[data-state="processing"] .pill-dot,
+    .macos-pill[data-state="speaking"] .pill-dot {
+      background: var(--brand-glow);
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+
+    .pill-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e6eefc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 700;
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+    }
+    .pill-btn:hover {
+      background: rgba(94, 206, 245, 0.18);
+      border-color: rgba(94, 206, 245, 0.4);
+    }
+    .pill-btn:active { transform: scale(0.95); }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--brand-blue);
+      color: #fdfdfd;
+      border-color: var(--brand-cyan);
+    }
+    .pill-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+    .waveform {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      height: 18px;
+      padding: 0 4px;
+      opacity: 0;
+      transform: scale(0.95);
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    .macos-pill[data-state="recording"] .waveform,
+    .macos-pill[data-state="speaking"] .waveform {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .waveform span {
+      width: 3px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--brand-cyan);
+      transform-origin: center;
+      transform: scaleY(0.3);
+    }
+
+    .macos-pill[data-state="recording"] .waveform span {
+      background: var(--recording);
+      animation: wave-bar 0.85s ease-in-out infinite;
+    }
+    .macos-pill[data-state="speaking"] .waveform span {
+      background: var(--brand-cyan);
+      animation: wave-bar 0.95s ease-in-out infinite;
+    }
+    .waveform span:nth-child(2) { animation-delay: 0.12s; }
+    .waveform span:nth-child(3) { animation-delay: 0.24s; }
+    .waveform span:nth-child(4) { animation-delay: 0.36s; }
+    .waveform span:nth-child(5) { animation-delay: 0.18s; }
+
+    @keyframes wave-bar {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
+
+    .pill-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .mock-panels {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .mock-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: border-color 180ms ease;
+    }
+
+    .mock-box.is-active {
+      border-color: var(--brand-cyan);
+    }
+
+    .mock-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .mock-text {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text);
+      min-height: 2.7em;
+    }
+
+    .cursor-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      vertical-align: -2px;
+      margin-left: 2px;
+      animation: blink 1s steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      to { opacity: 0; }
+    }
+
+    /* Sections */
+    section { padding: 48px 0; }
+
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
     }
 
     h2 {
       margin: 0 0 10px;
-      font-size: 1.6rem;
-      letter-spacing: -0.02em;
+      font-size: clamp(1.55rem, 3vw, 2.1rem);
+      letter-spacing: -0.025em;
     }
 
     .section-lead {
-      margin: 0 0 24px;
+      margin: 0 0 28px;
       color: var(--muted);
+      max-width: 660px;
     }
 
-    .grid {
+    /* Bento Grid */
+    .bento-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 16px;
     }
 
-    .card {
+    .bento-card {
+      grid-column: span 2;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 160ms ease, transform 160ms var(--ease-out);
+    }
+
+    .bento-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .bento-card.span-3 { grid-column: span 3; }
+
+    .card-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--brand-sky-soft);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-icon svg { width: 19px; height: 19px; fill: currentColor; }
+
+    .bento-card h3 {
+      margin: 2px 0 0;
+      font-size: 1.06rem;
+      letter-spacing: -0.01em;
+    }
+
+    .bento-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      gap: 16px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 22px;
     }
 
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 1.05rem;
-    }
-
-    .card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.94rem;
-    }
-
-    .steps {
-      display: grid;
-      gap: 14px;
-    }
-
-    .step {
-      display: grid;
-      grid-template-columns: 36px 1fr;
-      gap: 14px;
-      align-items: start;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-    }
-
     .step-num {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--brand-blue);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 700;
-      color: var(--accent);
+      font-size: 1rem;
     }
 
     .step h3 {
       margin: 0 0 6px;
-      font-size: 1.02rem;
+      font-size: 1.05rem;
     }
 
     .step p {
@@ -285,19 +705,49 @@
       color: var(--muted);
       font-size: 0.94rem;
     }
-
     .step p:last-child { margin-bottom: 0; }
 
-    pre {
-      margin: 8px 0 0;
-      padding: 12px 14px;
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 12px;
+      padding: 10px 12px 10px 14px;
       border-radius: 10px;
       background: var(--code-bg);
       border: 1px solid var(--border);
-      overflow-x: auto;
+    }
+
+    .cmd-row code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+    }
+    .copy-btn:hover {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+    }
+    .copy-btn:active { transform: scale(0.97); }
+    .copy-btn.copied {
+      background: var(--brand-blue);
+      color: #ffffff;
+      border-color: transparent;
     }
 
     code {
@@ -305,148 +755,314 @@
       font-size: 0.9em;
     }
 
-    .privacy-banner {
+    /* Privacy Architecture */
+    .privacy-box {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--accent);
+      border-left: 4px solid var(--brand-cyan);
       border-radius: var(--radius);
-      padding: 24px;
-      display: flex;
-      flex-wrap: wrap;
+      padding: 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+      gap: 24px;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
     }
 
-    .privacy-banner h2 {
-      margin: 0 0 6px;
-      font-size: 1.3rem;
-    }
-
-    .privacy-banner p {
-      margin: 0;
+    .privacy-list {
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
       color: var(--muted);
-      max-width: 660px;
-      font-size: 0.95rem;
+      font-size: 0.93rem;
     }
 
+    .privacy-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .privacy-list li::before {
+      content: "✓";
+      color: var(--accent);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .privacy-cta {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-start;
+      justify-self: end;
+    }
+
+    /* Footer */
     footer {
-      margin-top: 28px;
-      padding: 28px 0 42px;
+      margin-top: 32px;
+      padding: 36px 0 48px;
       border-top: 1px solid var(--border);
       color: var(--muted);
       font-size: 0.88rem;
     }
 
-    .footer-inner {
+    .footer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+      gap: 28px;
+      margin-bottom: 24px;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .footer-col h3 {
+      margin: 0 0 10px;
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text);
+    }
+
+    .footer-col ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .footer-col a { color: var(--muted); }
+    .footer-col a:hover { color: var(--text); }
+
+    .footer-bottom {
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
+      font-size: 0.84rem;
     }
 
-    .footer-links {
-      display: flex;
-      gap: 18px;
-      flex-wrap: wrap;
+    @media (max-width: 900px) {
+      .hero-grid,
+      .privacy-box,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+      .privacy-cta { justify-self: start; }
+      .bento-card,
+      .bento-card.span-3 {
+        grid-column: span 6;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .hero { padding-top: 40px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
   </style>
 </head>
 <body>
-  <header>
+  <header class="site-header">
     <div class="container nav">
-      <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>Dictado ApliArte para macOS</span>
-      </div>
+      <a class="brand" href="#inicio">
+        <img class="brand-logo" src="assets/logo-apliarte-original.svg" alt="Logotipo de ApliArte" width="32" height="32">
+        <span>Dictado ApliArte</span>
+        <span class="brand-tag">macOS</span>
+      </a>
+
       <nav class="nav-links" aria-label="Navegación principal">
         <a href="#caracteristicas">Características</a>
         <a href="#instalacion">Instalación</a>
-        <a href="privacidad.html">Privacidad</a>
+        <a href="#privacidad">Privacidad</a>
+        <a href="privacidad.html">Política legal</a>
       </nav>
+
+      <div class="nav-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema">
+          <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zM4.22 5.64a1 1 0 0 1 1.42-1.42l1.41 1.42a1 1 0 0 1-1.41 1.41L4.22 5.64zm12.73 12.72a1 1 0 0 1 1.41-1.41l1.42 1.41a1 1 0 1 1-1.42 1.42l-1.41-1.42zM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1zm17 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1zM5.64 19.78a1 1 0 0 1-1.42-1.42l1.42-1.41a1 1 0 0 1 1.41 1.41l-1.41 1.42zM18.36 7.05a1 1 0 0 1-1.41-1.41l1.41-1.42a1 1 0 1 1 1.42 1.42l-1.42 1.41z"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        </button>
+        <a class="btn-nav" href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Descargar gratis</a>
+      </div>
     </div>
   </header>
 
-  <main class="container">
+  <main id="inicio" class="container">
     <section class="hero">
-      <div class="badge">ApliArte · Gratis · Código abierto (MIT) · 100 % local</div>
-      <h1>Dictado local con Whisper y lectura del portapapeles para macOS</h1>
-      <p class="subtitle">
-        Dicta en cualquier editor sin perder el foco y escucha el texto copiado en español bajo demanda.
-        Sin nube, sin cuentas y sin telemetría: todo ocurre en tu Mac.
-      </p>
+      <div class="hero-grid">
+        <div>
+          <div class="hero-app-row">
+            <img class="hero-app-icon" src="assets/dictado-apliarte-icon.png" alt="Icono de Dictado ApliArte" width="60" height="60">
+            <div class="badge">
+              <span class="badge-dot" aria-hidden="true"></span>
+              <span>ApliArte · Gratis · Código abierto (MIT) · 100 % local</span>
+            </div>
+          </div>
 
-      <div class="pill-preview" aria-label="Vista previa de los controles de la pastilla flotante">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
-        <span>1</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.23-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
-      </div>
+          <h1>Dictado local con <span class="text-accent">Whisper</span> que nunca roba el foco</h1>
+          <p class="subtitle">
+            Transcribe tu voz directamente donde está tu cursor en macOS y escucha el texto del portapapeles en español bajo demanda. Sin nube, sin cuentas y sin telemetría.
+          </p>
 
-      <div class="actions">
-        <a class="btn-primary" href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Descargar para macOS (Gratis)</a>
-        <a class="btn-secondary" href="#instalacion">Cómo instalar</a>
+          <div class="hero-actions">
+            <a class="btn-primary" href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">
+              Descargar para macOS (Gratis)
+            </a>
+            <a class="btn-secondary" href="https://github.com/erbolamm/dictado-apliarte" data-gh-path="">
+              Ver código en GitHub
+            </a>
+          </div>
+          <p class="req-note">
+            Binario precompilado para <strong>macOS 13+ Apple Silicon (M1–M4)</strong> · Mac Intel: compilación local en 1 comando · Requiere <code>whisper.cpp</code> vía Homebrew.
+          </p>
+        </div>
+
+        <aside class="stage-card" aria-label="Demostración interactiva de la pastilla flotante">
+          <div class="stage-topbar">
+            <span class="traffic-lights" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Vista previa interactiva · Panel sin foco</span>
+            <span class="status-chip" id="pillStatusChip" aria-live="polite">Listo</span>
+          </div>
+
+          <div class="pill-stage">
+            <div class="macos-pill" id="mockPill" data-state="idle" role="toolbar" aria-label="Controles de Dictado ApliArte">
+              <span class="pill-dot" aria-hidden="true"></span>
+
+              <button class="pill-btn" id="mockMicBtn" type="button" aria-pressed="false" aria-label="Simular dictado por voz" title="Iniciar o detener dictado">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>
+              </button>
+
+              <div class="waveform" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <button class="pill-btn" id="mockSpeakBtn" type="button" aria-pressed="false" aria-label="Simular lectura del portapapeles" title="Leer portapapeles">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
+              </button>
+
+              <button class="pill-btn" id="mockSpeedBtn" type="button" aria-label="Cambiar velocidad de lectura" title="Velocidad de lectura (1 / 2 / 3)">1</button>
+
+              <button class="pill-btn" id="mockResetBtn" type="button" aria-label="Reiniciar demostración" title="Reiniciar demo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.23-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+              </button>
+            </div>
+            <span class="pill-hint">Pulsa el micrófono, el altavoz o la velocidad (1 / 2 / 3) para probar los estados.</span>
+          </div>
+
+          <div class="mock-panels">
+            <div class="mock-box" id="editorBox">
+              <div class="mock-box-head">
+                <span>Editor activo (foco intacto)</span>
+                <span>2× ⌘ Cmd</span>
+              </div>
+              <p class="mock-text"><span id="mockEditorText">Tu cursor permanece activo en el editor mientras dictas localmente con Whisper.</span><span class="cursor-caret" aria-hidden="true"></span></p>
+            </div>
+
+            <div class="mock-box" id="clipboardBox">
+              <div class="mock-box-head">
+                <span>Portapapeles (solo lectura bajo demanda)</span>
+                <span id="mockSpeedLabel">Velocidad 1 · Normal</span>
+              </div>
+              <p class="mock-text" id="mockClipboardText">«Dictado ApliArte procesa todo en tu Mac: cero nube, cero cuentas y portapapeles intacto.»</p>
+            </div>
+          </div>
+        </aside>
       </div>
-      <p class="req-note">Descarga precompilada para <strong>macOS 13+ Apple Silicon (M1/M2/M3/M4)</strong> · Mac Intel: compilación local en 1 comando · Requiere <code>whisper.cpp</code> vía Homebrew.</p>
     </section>
 
     <section id="caracteristicas">
+      <span class="section-eyebrow">Ingeniería nativa macOS</span>
       <h2>Diseñada para trabajar sin fricción</h2>
-      <p class="section-lead">Herramientas nativas en Swift y AppKit enfocadas en velocidad, claridad y respeto por tu privacidad.</p>
-      <div class="grid">
-        <article class="card">
-          <h3>Dictado local sin perder el foco</h3>
+      <p class="section-lead">Construida en Swift y AppKit con foco en latencia mínima, estabilidad de audio y respeto absoluto por tu flujo de trabajo.</p>
+
+      <div class="bento-grid">
+        <article class="bento-card span-3">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>
+          </span>
+          <h3>Dictado local con Whisper sin perder el foco</h3>
           <p>
-            Transcribe con <code>whisper.cpp</code> en tu Mac y pega directamente donde está tu cursor sin activar ventanas.
-            Se recupera automáticamente ante cambios de micrófono o perfiles Bluetooth (A2DP ↔ HFP).
+            Transcribe sin conexión mediante <code>whisper.cpp</code> en español e inglés y pega directamente donde está tu cursor. Crea un <code>AVAudioEngine</code> limpio en cada toma y se recupera automáticamente ante cambios de micrófono o auriculares Bluetooth (A2DP ↔ HFP).
           </p>
         </article>
-        <article class="card">
-          <h3>Pastilla flotante compacta</h3>
-          <p>
-            Panel flotante no activable con solo lo esencial en reposo: estado, micrófono, altavoz, velocidad y ajustes.
-            Se expande suavemente con onda de audio mientras hablas.
-          </p>
-        </article>
-        <article class="card">
-          <h3>Icono persistente en barra de menú</h3>
-          <p>
-            Siempre visible en la barra superior de macOS aunque ocultes la pastilla flotante. Refleja el estado en vivo y da acceso rápido a todos los ajustes.
-          </p>
-        </article>
-        <article class="card">
+
+        <article class="bento-card span-3">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
+          </span>
           <h3>Lectura del portapapeles bajo demanda</h3>
           <p>
-            Pulsa el altavoz para escuchar el texto copiado en español con <code>AVSpeechSynthesizer</code>.
-            Incluye 3 velocidades (<code>1</code>, <code>2</code>, <code>3</code>) y selector de voces españolas de macOS. Nunca lee al copiar ni modifica tu portapapeles.
+            Pulsa el altavoz para escuchar el texto plano copiado en español con <code>AVSpeechSynthesizer</code>. Incluye 3 velocidades naturales (<code>1</code>, <code>2</code>, <code>3</code>) y selector de voces españolas de macOS. Nunca lee automáticamente al copiar ni modifica tu portapapeles.
           </p>
         </article>
-        <article class="card">
-          <h3>Sonidos sutiles de inicio y fin</h3>
+
+        <article class="bento-card">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7zm3-1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H7z"/></svg>
+          </span>
+          <h3>Pastilla flotante no activable</h3>
           <p>
-            Avisos sonoros nativos (<code>Tink</code> al empezar, <code>Pop</code> al detener o cancelar) adaptados a auriculares Bluetooth, con interruptor rápido en Ajustes.
+            Implementada sobre <code>NSPanel</code> con <code>.nonactivatingPanel</code>: siempre accesible y compacta, nunca roba el foco clave a tu editor o terminal.
           </p>
         </article>
-        <article class="card">
-          <h3>Abrir al iniciar sesión</h3>
+
+        <article class="bento-card">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3H3V5zm0 5h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9z"/></svg>
+          </span>
+          <h3>Icono persistente en barra de menú</h3>
           <p>
-            Integración nativa con <code>SMAppService</code> para que Dictado ApliArte esté listo al entrar en tu cuenta de macOS cuando lo actives.
+            Refleja el estado en vivo en la barra superior de macOS aunque ocultes la pastilla flotante, con acceso rápido a todos los ajustes.
+          </p>
+        </article>
+
+        <article class="bento-card">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9zm1 4v5.59l3.7 3.7-1.41 1.41L11 13.41V7h2z"/></svg>
+          </span>
+          <h3>Sonidos sutiles e inicio de sesión</h3>
+          <p>
+            Avisos nativos (<code>Tink</code> al iniciar, <code>Pop</code> al detener o cancelar) y registro directo en macOS mediante <code>SMAppService</code>.
           </p>
         </article>
       </div>
     </section>
 
     <section id="instalacion">
+      <span class="section-eyebrow">Puesta en marcha</span>
       <h2>Instalación en 3 pasos</h2>
       <p class="section-lead">En menos de dos minutos tendrás el dictado local funcionando en tu Mac.</p>
+
       <div class="steps">
         <div class="step">
           <div class="step-num">1</div>
           <div>
             <h3>Instala el motor local <code>whisper-cli</code> con Homebrew</h3>
             <p>Dictado ApliArte utiliza <code>whisper.cpp</code> localmente para transcribir tu voz sin conexión a Internet.</p>
-            <pre><code>brew install whisper.cpp</code></pre>
+            <div class="cmd-row">
+              <code>brew install whisper.cpp</code>
+              <button class="copy-btn" type="button" data-copy="brew install whisper.cpp">Copiar</button>
+            </div>
           </div>
         </div>
 
@@ -459,10 +1075,11 @@
               <a href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">GitHub Releases</a>,
               descomprime el archivo y arrastra <strong>DictadoApliArte.app</strong> a <code>/Applications</code>.
             </p>
-            <p>
-              ¿Usas un <strong>Mac Intel</strong>? Compila e instala localmente en un solo comando desde el repositorio:
-            </p>
-            <pre><code>bash scripts/package_release.sh</code></pre>
+            <p>¿Usas un <strong>Mac Intel</strong>? Compila e instala localmente en un solo comando desde el repositorio:</p>
+            <div class="cmd-row">
+              <code>bash scripts/package_release.sh</code>
+              <button class="copy-btn" type="button" data-copy="bash scripts/package_release.sh">Copiar</button>
+            </div>
           </div>
         </div>
 
@@ -471,51 +1088,216 @@
           <div>
             <h3>Primera apertura (Gatekeeper en macOS Sequoia 15+) y permisos</h3>
             <p>
-              Al ser una aplicación gratuita de código abierto con firma ad-hoc (sin notarización comercial de Apple), la primera vez intenta abrirla, cierra el aviso y ve a
-              <strong>Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente</strong>.
+              Al distribuirse gratuitamente con firma ad-hoc sin notarización comercial de Apple, intenta abrirla la primera vez, cierra el aviso y pulsa
+              <strong>Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente</strong>, o retira la cuarentena desde Terminal:
             </p>
-            <p>También puedes quitar la cuarentena de descarga desde Terminal:</p>
-            <pre><code>xattr -dr com.apple.quarantine /Applications/DictadoApliArte.app</code></pre>
+            <div class="cmd-row">
+              <code>xattr -dr com.apple.quarantine /Applications/DictadoApliArte.app</code>
+              <button class="copy-btn" type="button" data-copy="xattr -dr com.apple.quarantine /Applications/DictadoApliArte.app">Copiar</button>
+            </div>
             <p>
-              Después concede <strong>Micrófono</strong> y <strong>Accesibilidad</strong> en Ajustes del Sistema y elige un modelo GGML en <strong>Ajustes → Modelo Whisper</strong>.
+              Después concede <strong>Micrófono</strong> y <strong>Accesibilidad</strong> en Ajustes del Sistema y elige un modelo GGML multilingüe en <strong>Ajustes → Modelo Whisper</strong>.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <section>
-      <div class="privacy-banner">
+    <section id="privacidad">
+      <div class="privacy-box">
         <div>
+          <span class="section-eyebrow">Arquitectura local-first</span>
           <h2>Privacidad verificable: 100 % en tu Mac</h2>
-          <p>
-            Tu voz y tus textos jamás salen de tu equipo. Sin analíticas, sin anuncios, sin cuentas y sin servidores remotos.
+          <p class="section-lead" style="margin-bottom:0">
+            Tu voz y tus textos jamás salen de tu equipo. Código abierto bajo licencia MIT para que puedas auditar cada línea.
           </p>
+          <ul class="privacy-list">
+            <li>Audio temporal en carpeta privada (<code>0700</code>), eliminado automáticamente al terminar o cancelar.</li>
+            <li>Cero analíticas, cero cuentas y cero servidores remotos; única descarga opcional si eliges bajar un modelo GGML desde Hugging Face.</li>
+            <li>Portapapeles preservado tras pegar y lectura en voz alta estrictamente bajo demanda.</li>
+            <li>Avisos de permisos por webhook local desactivados de fábrica y restringidos a loopback (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>).</li>
+          </ul>
         </div>
-        <a class="btn-secondary" href="privacidad.html">Leer política de privacidad</a>
+        <div class="privacy-cta">
+          <a class="btn-secondary" href="privacidad.html">Leer política de privacidad</a>
+          <a class="btn-secondary" href="https://github.com/erbolamm/dictado-apliarte/blob/main/LICENSE" data-gh-path="/blob/main/LICENSE">Ver licencia MIT</a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="container footer-inner">
-      <span>Dictado ApliArte · Aplicación gratuita de ApliArte bajo licencia MIT</span>
-      <div class="footer-links">
-        <a href="privacidad.html">Privacidad</a>
-        <a href="https://github.com/erbolamm/dictado-apliarte/blob/main/LICENSE" data-gh-path="/blob/main/LICENSE">Licencia MIT</a>
-        <a href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Releases</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">
+            <img class="brand-logo" src="assets/logo-apliarte-original.svg" alt="Logotipo de ApliArte" width="28" height="28">
+            <span>Dictado ApliArte</span>
+          </div>
+          <p style="margin:0; max-width:360px;">
+            Aplicación gratuita y de código abierto de ApliArte para dictado local con Whisper y lectura del portapapeles en macOS.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h3>Proyecto</h3>
+          <ul>
+            <li><a href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Descargas (Releases)</a></li>
+            <li><a href="https://github.com/erbolamm/dictado-apliarte" data-gh-path="">Código fuente en GitHub</a></li>
+            <li><a href="privacidad.html">Política de privacidad</a></li>
+            <li><a href="https://github.com/erbolamm/dictado-apliarte/blob/main/LICENSE" data-gh-path="/blob/main/LICENSE">Licencia MIT</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Ecosistema ApliArte</h3>
+          <ul>
+            <li><a href="https://erbolamm.github.io/oficina-apliarte/">Oficina ApliArte</a></li>
+            <li><a href="https://erbolamm.github.io/FabricaDeAgentesApliarte/">Fábrica de Agentes ApliArte</a></li>
+            <li><a href="https://apliarte.com">apliarte.com</a></li>
+            <li><a href="https://ia.apliarte.com">ia.apliarte.com</a></li>
+            <li><a href="https://github.com/erbolamm">GitHub (@erbolamm)</a></li>
+            <li><a href="https://www.youtube.com/@erbolammapliarte">YouTube (@erbolammapliarte)</a></li>
+            <li><a href="https://www.twitch.tv/apliarte">Twitch (apliarte)</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Dictado ApliArte · ApliArte · Licencia MIT</span>
+        <span>100 % local · Cero telemetría</span>
       </div>
     </div>
   </footer>
+
   <script>
     (function () {
-      var h = window.location.hostname;
-      if (!h.endsWith('.github.io')) return;
-      var owner = h.slice(0, -'.github.io'.length);
-      var repo = window.location.pathname.split('/').filter(Boolean)[0];
-      if (!owner || !repo) return;
-      var base = 'https://github.com/' + owner + '/' + repo;
-      document.querySelectorAll('a[data-gh-path]').forEach(function (a) { a.href = base + a.dataset.ghPath; });
+      // Dynamic GitHub links when hosted on GitHub Pages
+      var host = window.location.hostname;
+      if (host.endsWith('.github.io')) {
+        var owner = host.slice(0, -'.github.io'.length);
+        var repo = window.location.pathname.split('/').filter(Boolean)[0];
+        if (owner && repo) {
+          var base = 'https://github.com/' + owner + '/' + repo;
+          document.querySelectorAll('a[data-gh-path]').forEach(function (a) {
+            a.href = base + a.dataset.ghPath;
+          });
+        }
+      }
+
+      // Theme toggle (Sol / Luna)
+      var root = document.documentElement;
+      var metaTheme = document.getElementById('metaThemeColor');
+      var toggle = document.getElementById('themeToggle');
+      var sun = document.getElementById('themeIconSun');
+      var moon = document.getElementById('themeIconMoon');
+
+      function syncThemeIcons() {
+        var isDark = root.getAttribute('data-theme') === 'dark';
+        sun.style.display = isDark ? 'block' : 'none';
+        moon.style.display = isDark ? 'none' : 'block';
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#303030' : '#fdfdfd');
+      }
+      syncThemeIcons();
+
+      toggle.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        syncThemeIcons();
+        try { localStorage.setItem('dictado-apliarte-theme', next); } catch (e) {}
+      });
+
+      // Copyable terminal commands
+      document.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var text = btn.getAttribute('data-copy');
+          if (!navigator.clipboard) return;
+          navigator.clipboard.writeText(text).then(function () {
+            var prev = btn.textContent;
+            btn.textContent = 'Copiado';
+            btn.classList.add('copied');
+            setTimeout(function () {
+              btn.textContent = prev;
+              btn.classList.remove('copied');
+            }, 1400);
+          });
+        });
+      });
+
+      // Interactive floating pill mockup
+      var pill = document.getElementById('mockPill');
+      var chip = document.getElementById('pillStatusChip');
+      var micBtn = document.getElementById('mockMicBtn');
+      var speakBtn = document.getElementById('mockSpeakBtn');
+      var speedBtn = document.getElementById('mockSpeedBtn');
+      var resetBtn = document.getElementById('mockResetBtn');
+      var editorBox = document.getElementById('editorBox');
+      var clipboardBox = document.getElementById('clipboardBox');
+      var editorText = document.getElementById('mockEditorText');
+      var speedLabel = document.getElementById('mockSpeedLabel');
+
+      var defaultEditor = 'Tu cursor permanece activo en el editor mientras dictas localmente con Whisper.';
+      var dictatedSamples = [
+        'Hola, esto se ha transcrito en local con Whisper sin salir de mi Mac.',
+        'La pastilla flotante nunca roba el foco y restaura el portapapeles al pegar.',
+        'Atajo doble Comando para empezar y una tecla para insertar el texto.'
+      ];
+      var sampleIndex = 0;
+      var speeds = [
+        { num: '1', label: 'Velocidad 1 · Normal' },
+        { num: '2', label: 'Velocidad 2 · Rápida' },
+        { num: '3', label: 'Velocidad 3 · Muy rápida' }
+      ];
+      var speedIndex = 0;
+      var timerId = null;
+
+      function setState(state, statusText) {
+        clearTimeout(timerId);
+        pill.setAttribute('data-state', state);
+        chip.textContent = statusText;
+        micBtn.setAttribute('aria-pressed', state === 'recording' ? 'true' : 'false');
+        speakBtn.setAttribute('aria-pressed', state === 'speaking' ? 'true' : 'false');
+        editorBox.classList.toggle('is-active', state === 'recording' || state === 'processing');
+        clipboardBox.classList.toggle('is-active', state === 'speaking');
+      }
+
+      micBtn.addEventListener('click', function () {
+        var current = pill.getAttribute('data-state');
+        if (current === 'recording') {
+          setState('processing', 'Transcribiendo…');
+          timerId = setTimeout(function () {
+            editorText.textContent = dictatedSamples[sampleIndex % dictatedSamples.length];
+            sampleIndex += 1;
+            setState('idle', 'Texto insertado');
+          }, 550);
+        } else {
+          setState('recording', 'Escuchando…');
+          editorText.textContent = 'Grabando audio local (16 kHz)… pulsa el micrófono de nuevo para transcribir.';
+        }
+      });
+
+      speakBtn.addEventListener('click', function () {
+        var current = pill.getAttribute('data-state');
+        if (current === 'speaking') {
+          setState('idle', 'Lectura detenida');
+        } else {
+          setState('speaking', 'Leyendo portapapeles…');
+        }
+      });
+
+      speedBtn.addEventListener('click', function () {
+        speedIndex = (speedIndex + 1) % speeds.length;
+        speedBtn.textContent = speeds[speedIndex].num;
+        speedLabel.textContent = speeds[speedIndex].label;
+      });
+
+      resetBtn.addEventListener('click', function () {
+        editorText.textContent = defaultEditor;
+        speedIndex = 0;
+        speedBtn.textContent = speeds[0].num;
+        speedLabel.textContent = speeds[0].label;
+        setState('idle', 'Listo');
+      });
     })();
   </script>
 </body>
