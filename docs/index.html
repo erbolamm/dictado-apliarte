@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dictado ApliArte para macOS — Dictado local con Whisper y lectura del portapapeles</title>
+  <meta name="description" content="Aplicación gratuita y de código abierto para macOS: dictado local por voz con Whisper sin robar foco, lectura del portapapeles en español y 100 % privada.">
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #141821;
+      --surface-alt: #1b2130;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f5f9;
+      --muted: #a6b0c3;
+      --accent: #34d399;
+      --accent-strong: #10b981;
+      --accent-ink: #042217;
+      --teal: #38bdf8;
+      --code-bg: #0d1119;
+      --radius: 16px;
+      --max-w: 980px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fb;
+        --surface: #ffffff;
+        --surface-alt: #eef2f7;
+        --border: rgba(15, 23, 42, 0.1);
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #059669;
+        --accent-strong: #047857;
+        --accent-ink: #ffffff;
+        --teal: #0284c7;
+        --code-bg: #f1f5f9;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--teal);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      font-size: 0.92rem;
+    }
+
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .hero {
+      padding: 64px 0 44px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 auto 16px;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      max-width: 760px;
+    }
+
+    .subtitle {
+      margin: 0 auto 28px;
+      max-width: 660px;
+      font-size: 1.12rem;
+      color: var(--muted);
+    }
+
+    .pill-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #141416;
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+      margin-bottom: 30px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .pill-preview svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      opacity: 0.88;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 24px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      font-size: 1rem;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-strong);
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 22px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+      text-decoration: none;
+    }
+
+    .req-note {
+      margin-top: 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    section {
+      padding: 40px 0;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section-lead {
+      margin: 0 0 24px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .steps {
+      display: grid;
+      gap: 14px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 14px;
+      align-items: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .step h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+    }
+
+    .step p {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .step p:last-child { margin-bottom: 0; }
+
+    pre {
+      margin: 8px 0 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+
+    .privacy-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .privacy-banner h2 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+    }
+
+    .privacy-banner p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 660px;
+      font-size: 0.95rem;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding: 28px 0 42px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Dictado ApliArte para macOS</span>
+      </div>
+      <nav class="nav-links" aria-label="Navegación principal">
+        <a href="#caracteristicas">Características</a>
+        <a href="#instalacion">Instalación</a>
+        <a href="privacidad.html">Privacidad</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="badge">ApliArte · Gratis · Código abierto (MIT) · 100 % local</div>
+      <h1>Dictado local con Whisper y lectura del portapapeles para macOS</h1>
+      <p class="subtitle">
+        Dicta en cualquier editor sin perder el foco y escucha el texto copiado en español bajo demanda.
+        Sin nube, sin cuentas y sin telemetría: todo ocurre en tu Mac.
+      </p>
+
+      <div class="pill-preview" aria-label="Vista previa de los controles de la pastilla flotante">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
+        <span>1</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.23-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </div>
+
+      <div class="actions">
+        <a class="btn-primary" href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Descargar para macOS (Gratis)</a>
+        <a class="btn-secondary" href="#instalacion">Cómo instalar</a>
+      </div>
+      <p class="req-note">Descarga precompilada para <strong>macOS 13+ Apple Silicon (M1/M2/M3/M4)</strong> · Mac Intel: compilación local en 1 comando · Requiere <code>whisper.cpp</code> vía Homebrew.</p>
+    </section>
+
+    <section id="caracteristicas">
+      <h2>Diseñada para trabajar sin fricción</h2>
+      <p class="section-lead">Herramientas nativas en Swift y AppKit enfocadas en velocidad, claridad y respeto por tu privacidad.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Dictado local sin perder el foco</h3>
+          <p>
+            Transcribe con <code>whisper.cpp</code> en tu Mac y pega directamente donde está tu cursor sin activar ventanas.
+            Se recupera automáticamente ante cambios de micrófono o perfiles Bluetooth (A2DP ↔ HFP).
+          </p>
+        </article>
+        <article class="card">
+          <h3>Pastilla flotante compacta</h3>
+          <p>
+            Panel flotante no activable con solo lo esencial en reposo: estado, micrófono, altavoz, velocidad y ajustes.
+            Se expande suavemente con onda de audio mientras hablas.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Icono persistente en barra de menú</h3>
+          <p>
+            Siempre visible en la barra superior de macOS aunque ocultes la pastilla flotante. Refleja el estado en vivo y da acceso rápido a todos los ajustes.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Lectura del portapapeles bajo demanda</h3>
+          <p>
+            Pulsa el altavoz para escuchar el texto copiado en español con <code>AVSpeechSynthesizer</code>.
+            Incluye 3 velocidades (<code>1</code>, <code>2</code>, <code>3</code>) y selector de voces españolas de macOS. Nunca lee al copiar ni modifica tu portapapeles.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Sonidos sutiles de inicio y fin</h3>
+          <p>
+            Avisos sonoros nativos (<code>Tink</code> al empezar, <code>Pop</code> al detener o cancelar) adaptados a auriculares Bluetooth, con interruptor rápido en Ajustes.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Abrir al iniciar sesión</h3>
+          <p>
+            Integración nativa con <code>SMAppService</code> para que Dictado ApliArte esté listo al entrar en tu cuenta de macOS cuando lo actives.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="instalacion">
+      <h2>Instalación en 3 pasos</h2>
+      <p class="section-lead">En menos de dos minutos tendrás el dictado local funcionando en tu Mac.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>
+            <h3>Instala el motor local <code>whisper-cli</code> con Homebrew</h3>
+            <p>Dictado ApliArte utiliza <code>whisper.cpp</code> localmente para transcribir tu voz sin conexión a Internet.</p>
+            <pre><code>brew install whisper.cpp</code></pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>
+            <h3>Descarga y mueve <code>DictadoApliArte.app</code> a Aplicaciones</h3>
+            <p>
+              En <strong>Mac Apple Silicon (ARM64: M1/M2/M3/M4)</strong>, descarga <code>DictadoApliArte-macOS.zip</code> desde
+              <a href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">GitHub Releases</a>,
+              descomprime el archivo y arrastra <strong>DictadoApliArte.app</strong> a <code>/Applications</code>.
+            </p>
+            <p>
+              ¿Usas un <strong>Mac Intel</strong>? Compila e instala localmente en un solo comando desde el repositorio:
+            </p>
+            <pre><code>bash scripts/package_release.sh</code></pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>
+            <h3>Primera apertura (Gatekeeper en macOS Sequoia 15+) y permisos</h3>
+            <p>
+              Al ser una aplicación gratuita de código abierto con firma ad-hoc (sin notarización comercial de Apple), la primera vez intenta abrirla, cierra el aviso y ve a
+              <strong>Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente</strong>.
+            </p>
+            <p>También puedes quitar la cuarentena de descarga desde Terminal:</p>
+            <pre><code>xattr -dr com.apple.quarantine /Applications/DictadoApliArte.app</code></pre>
+            <p>
+              Después concede <strong>Micrófono</strong> y <strong>Accesibilidad</strong> en Ajustes del Sistema y elige un modelo GGML en <strong>Ajustes → Modelo Whisper</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="privacy-banner">
+        <div>
+          <h2>Privacidad verificable: 100 % en tu Mac</h2>
+          <p>
+            Tu voz y tus textos jamás salen de tu equipo. Sin analíticas, sin anuncios, sin cuentas y sin servidores remotos.
+          </p>
+        </div>
+        <a class="btn-secondary" href="privacidad.html">Leer política de privacidad</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>Dictado ApliArte · Aplicación gratuita de ApliArte bajo licencia MIT</span>
+      <div class="footer-links">
+        <a href="privacidad.html">Privacidad</a>
+        <a href="https://github.com/erbolamm/dictado-apliarte/blob/main/LICENSE" data-gh-path="/blob/main/LICENSE">Licencia MIT</a>
+        <a href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">Releases</a>
+      </div>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      var h = window.location.hostname;
+      if (!h.endsWith('.github.io')) return;
+      var owner = h.slice(0, -'.github.io'.length);
+      var repo = window.location.pathname.split('/').filter(Boolean)[0];
+      if (!owner || !repo) return;
+      var base = 'https://github.com/' + owner + '/' + repo;
+      document.querySelectorAll('a[data-gh-path]').forEach(function (a) { a.href = base + a.dataset.ghPath; });
+    })();
+  </script>
+</body>
+</html>

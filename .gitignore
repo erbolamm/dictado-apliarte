@@ -1,0 +1,7 @@
+# Swift Package Manager & macOS
+.build/
+build/
+.swiftpm/
+.DS_Store
+*.swp
+*~
