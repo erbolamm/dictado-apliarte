@@ -1,12 +1,30 @@
-# Dictado ApliArte para macOS
+# 🎙️ Dictado ApliArte para macOS
 
-![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-0f172a.svg)
-![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-ARM64-0284c7.svg)
+> **Dictado local por voz con Whisper (`whisper.cpp`) y lectura en voz alta del portapapeles en macOS, con una pastilla flotante compacta que nunca roba el foco al editor y un icono persistente en la barra de menú superior.**
 
-Dictado local por voz y lectura en voz alta del portapapeles en macOS, con una pastilla flotante compacta que nunca roba el foco al editor y un icono persistente en la barra de menú superior.
+[![Web en Vivo](https://img.shields.io/badge/🌐_Web_en_Vivo-erbolamm.github.io-005fa9.svg)](https://erbolamm.github.io/dictado-apliarte/)
+[![Descarga macOS](https://img.shields.io/badge/⬇️_Descarga_macOS-GitHub_Releases-00467b.svg)](https://github.com/erbolamm/dictado-apliarte/releases/latest)
+[![ia.apliarte.com](https://img.shields.io/badge/🎓_ia.apliarte.com-Cursos_&_Noticias_Gratis-10b981.svg)](https://ia.apliarte.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-005fa9.svg)](https://opensource.org/licenses/MIT)
+[![GitHub Stars](https://img.shields.io/github/stars/erbolamm/dictado-apliarte?style=social)](https://github.com/erbolamm/dictado-apliarte)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-303030.svg)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-ARM64-5ecef5.svg)
 
 Aplicación gratuita de **ApliArte**: **dictado y transcripción 100 % locales y cero telemetría**. Todo el audio y el texto se procesan íntegramente en tu Mac; la única conexión externa opcional ocurre si eliges descargar manualmente un modelo Whisper desde Hugging Face.
+
+---
+
+## 🌐 Enlaces Oficiales del Ecosistema
+
+- 🚀 **Web Oficial en Vivo**: [https://erbolamm.github.io/dictado-apliarte/](https://erbolamm.github.io/dictado-apliarte/)
+- ⬇️ **Descarga directa macOS**: [https://github.com/erbolamm/dictado-apliarte/releases/latest](https://github.com/erbolamm/dictado-apliarte/releases/latest)
+- 🔒 **Política de Privacidad**: [https://erbolamm.github.io/dictado-apliarte/privacidad.html](https://erbolamm.github.io/dictado-apliarte/privacidad.html)
+- 🏢 **Oficina ApliArte**: [https://erbolamm.github.io/oficina-apliarte/](https://erbolamm.github.io/oficina-apliarte/)
+- 🤖 **Fábrica de Agentes**: [https://erbolamm.github.io/FabricaDeAgentesApliarte/](https://erbolamm.github.io/FabricaDeAgentesApliarte/)
+- 🎓 **Noticias y Formación en IA Gratuita**: [https://ia.apliarte.com](https://ia.apliarte.com)
+- 🌌 **Portal Central ApliArte**: [https://apliarte.com](https://apliarte.com)
+
+---
 
 ## Características principales
 
@@ -83,8 +101,8 @@ Marca **Ajustes → Abrir al iniciar sesión** para que macOS abra Dictado ApliA
 
 ## Web y privacidad
 
-- Página de presentación y descarga (lista para GitHub Pages): [docs/index.html](docs/index.html)
-- Política de privacidad: [docs/privacidad.html](docs/privacidad.html)
+- Página oficial y descarga: [https://erbolamm.github.io/dictado-apliarte/](https://erbolamm.github.io/dictado-apliarte/)
+- Política de privacidad: [https://erbolamm.github.io/dictado-apliarte/privacidad.html](https://erbolamm.github.io/dictado-apliarte/privacidad.html)
 
 ## Desarrollo
 
@@ -99,4 +117,59 @@ Para empaquetar sin instalar en `/Applications` (por ejemplo en CI):
 CI=true DICTADO_OUTPUT_DIR="$PWD/dist/app" bash scripts/package_release.sh
 ```
 
-Licencia MIT. Consulta [LICENSE](LICENSE).
+---
+
+## 🤝 Cómo Contribuir y Compartir
+
+1. ⭐ **Dale una estrella al repositorio** en [github.com/erbolamm/dictado-apliarte](https://github.com/erbolamm/dictado-apliarte) para ayudar a que más personas descubran el proyecto.
+2. 📣 **Comparte el enlace** [https://erbolamm.github.io/dictado-apliarte/](https://erbolamm.github.io/dictado-apliarte/) con quien busque dictado privado y offline en macOS.
+3. 🛠️ **Abre un Issue o Pull Request** si encuentras un fallo, propones una mejora o quieres aportar código y pruebas (`swift test`).
+
+---
+
+## 👤 Autor
+
+**F. Javier Mateo Márquez**
+- 🐙 GitHub: [@erbolamm](https://github.com/erbolamm)
+- 🐦 X / Twitter: [@erbolamm](https://x.com/erbolamm)
+- 🌐 Web: [apliarte.com](https://apliarte.com) · [ia.apliarte.com](https://ia.apliarte.com)
+- 🟣 Twitch (En Vivo): [@apliarte](https://www.twitch.tv/apliarte) *(Directos de programación e IA)*
+- 🟢 Kick: [@apliarte](https://kick.com/apliarte)
+- ▶️ YouTube: [@erbolammapliarte](https://www.youtube.com/@erbolammapliarte)
+- ✉️ Contacto / Sugerencias: `erbolamm@gmail.com`
+
+---
+
+## ☕ Formas de Apoyo y Mecenazgo
+
+El proyecto es y será 100 % gratuito y de código abierto. Si te resulta útil en tu día a día y quieres apoyar su mantenimiento y nuevas herramientas abiertas:
+
+- ☕ **Ko-fi (Café o donación rápida)**: [ko-fi.com/C0C11TWR1K](https://ko-fi.com/C0C11TWR1K)
+- 💳 **PayPal**: [paypal.me/erbolamm](https://paypal.me/erbolamm)
+- 🐙 **GitHub Sponsors**: [github.com/sponsors/erbolamm](https://github.com/sponsors/erbolamm)
+- 🟣 **Twitch Tips**: [streamelements.com/apliarte/tip](https://streamelements.com/apliarte/tip)
+
+---
+
+<details>
+<summary>🌐 <strong>Multilingual Note / Nota Multilingüe / Note Multilingue / Mehrsprachiger Hinweis</strong></summary>
+
+### English
+Dictado ApliArte is a free, open-source macOS app for 100% local voice dictation powered by `whisper.cpp` (non-activating floating pill that never steals editor focus) and on-demand Spanish clipboard reading, with zero telemetry. MIT licensed. Official site: https://erbolamm.github.io/dictado-apliarte/
+
+### Español
+Dictado ApliArte es una aplicación gratuita y de código abierto para macOS de dictado local por voz con `whisper.cpp` (pastilla flotante que nunca roba el foco al editor) y lectura bajo demanda del portapapeles en español, con cero telemetría. Bajo licencia MIT. Web oficial: https://erbolamm.github.io/dictado-apliarte/
+
+### Français
+Dictado ApliArte est une application macOS gratuite et open-source de dictée vocale 100 % locale avec `whisper.cpp` (pastille flottante qui ne vole jamais le focus de l'éditeur) et lecture à la demande du presse-papiers en espagnol, sans aucune télémétrie. Sous licence MIT. Site officiel : https://erbolamm.github.io/dictado-apliarte/
+
+### Deutsch
+Dictado ApliArte ist eine kostenlose Open-Source-App für macOS für 100 % lokale Sprachdiktate mit `whisper.cpp` (schwebendes Bedienfeld, das niemals den Fokus des Editors stiehlt) und spanisches Vorlesen der Zwischenablage auf Abruf, ganz ohne Telemetrie. Unter MIT-Lizenz. Offizielle Website: https://erbolamm.github.io/dictado-apliarte/
+
+</details>
+
+---
+
+## 📄 Licencia
+
+Este proyecto está bajo la Licencia [MIT](LICENSE) © 2026 F. Javier Mateo Márquez (ApliArte).
