@@ -3,7 +3,9 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var floatingPanel: FloatingPanel?
     private var pillController: PillViewController?
+    private var readingBubbleController: ReadingBubbleController?
     private var statusBarController: StatusBarController?
+    private var panelObservers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let screenRect = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -21,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let panel = FloatingPanel(contentRect: initialRect)
         let controller = PillViewController()
+        let readingBubble = ReadingBubbleController()
         panel.contentViewController = controller
 
         let engine = DictationEngine.shared
@@ -89,14 +92,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onSpeedTapped = {
             speaker.cycleSpeed()
         }
-        speaker.onPlaybackStateChanged = { [weak controller, weak panel] state in
+        speaker.onPlaybackStateChanged = { [weak controller, weak panel, weak readingBubble] state in
             controller?.setPlaybackState(state)
             panel?.setExpanded(engine.isRecording || state.isSpeaking, animated: true)
+            if let panel {
+                let visibleFrame = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+                readingBubble?.update(
+                    playbackState: state,
+                    anchorFrame: panel.frame,
+                    visibleScreenFrame: visibleFrame
+                )
+            }
             refreshStatusBar()
         }
         speaker.onSpeedChanged = { [weak controller] speed in
             controller?.setSpeed(speed)
         }
+
+        let repositionBubble: (Notification) -> Void = { [weak panel, weak readingBubble] _ in
+            guard let panel else { return }
+            let visibleFrame = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+            readingBubble?.reposition(anchorFrame: panel.frame, visibleScreenFrame: visibleFrame)
+        }
+        panelObservers = [
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didMoveNotification,
+                object: panel,
+                queue: .main,
+                using: repositionBubble
+            ),
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didResizeNotification,
+                object: panel,
+                queue: .main,
+                using: repositionBubble
+            )
+        ]
         shortcuts.onStartPushToTalk = {
             startDictation()
         }
@@ -145,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
         self.floatingPanel = panel
         self.pillController = controller
+        self.readingBubbleController = readingBubble
         self.statusBarController = statusBar
 
         // Solicitar autorizaciones del sistema proactivamente si están pendientes

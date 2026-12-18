@@ -980,10 +980,10 @@
 
             <div class="mock-box" id="clipboardBox">
               <div class="mock-box-head">
-                <span>Portapapeles · 3× ⌘ Cmd (por párrafos)</span>
+                <span>Bocadillo de lectura · 3× ⌘ Cmd · 1/3 · A- / A+</span>
                 <span id="mockSpeedLabel">Velocidad 1 · Normal</span>
               </div>
-              <p class="mock-text" id="mockClipboardText">«Dictado ApliArte procesa todo en tu Mac: cero nube, cero cuentas y controles de párrafo (anterior, pausa, siguiente y detener).»</p>
+              <p class="mock-text" id="mockClipboardText">«Dictado ApliArte muestra el párrafo completo en un bocadillo flotante sin foco con indicador 1/N, tamaño A-/A+ persistente y cierre automático.»</p>
             </div>
           </div>
         </aside>
@@ -1010,9 +1010,9 @@
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>
           </span>
-          <h3>Lectura por párrafos y triple toque sin latencia</h3>
+          <h3>Lectura por párrafos, bocadillo flotante y triple toque</h3>
           <p>
-            Pulsa el altavoz o haz <strong>triple toque</strong> (<code>3× ⌘ Cmd</code>, <code>3× Ctrl Izq</code> o <code>3× ⌥ Opt</code>) sin ralentizar el dictado de doble toque. La pastilla se expande con <strong>Párrafo anterior</strong>, <strong>Pausar/Reanudar</strong>, <strong>Párrafo siguiente</strong> y <strong>Detener</strong>, junto a 3 velocidades (<code>1</code>, <code>2</code>, <code>3</code>) y voces españolas de macOS, contrayéndose al terminar.
+            Pulsa el altavoz o haz <strong>triple toque</strong> (<code>3× ⌘ Cmd</code>, <code>3× Ctrl Izq</code> o <code>3× ⌥ Opt</code>) sin ralentizar el dictado de doble toque. La pastilla se expande con <strong>Párrafo anterior</strong>, <strong>Pausar/Reanudar</strong>, <strong>Párrafo siguiente</strong> y <strong>Detener</strong>, y abre un <strong>bocadillo flotante sin foco</strong> con el párrafo completo, indicador <code>1/N</code>, controles <code>A-</code>/<code>A+</code> guardados entre sesiones y cierre automático al terminar.
           </p>
         </article>
 
@@ -1020,9 +1020,9 @@
           <span class="card-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7zm3-1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H7z"/></svg>
           </span>
-          <h3>Pastilla flotante no activable</h3>
+          <h3>Pastilla y bocadillo no activables</h3>
           <p>
-            Implementada sobre <code>NSPanel</code> con <code>.nonactivatingPanel</code>: siempre accesible y compacta, nunca roba el foco clave a tu editor o terminal.
+            Implementados sobre <code>NSPanel</code> con <code>.nonactivatingPanel</code>: tanto la pastilla como el bocadillo de lectura son siempre accesibles y nunca roban el foco clave a tu editor o terminal.
           </p>
         </article>
 

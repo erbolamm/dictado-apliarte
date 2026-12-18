@@ -191,6 +191,21 @@ public final class ClipboardSpeaker {
         public let isPaused: Bool
         public let currentParagraphIndex: Int
         public let paragraphCount: Int
+        public let currentParagraphText: String
+
+        public init(
+            isSpeaking: Bool,
+            isPaused: Bool,
+            currentParagraphIndex: Int,
+            paragraphCount: Int,
+            currentParagraphText: String = ""
+        ) {
+            self.isSpeaking = isSpeaking
+            self.isPaused = isPaused
+            self.currentParagraphIndex = currentParagraphIndex
+            self.paragraphCount = paragraphCount
+            self.currentParagraphText = currentParagraphText
+        }
 
         public var canGoToPrevious: Bool {
             isSpeaking && currentParagraphIndex > 0
@@ -204,7 +219,8 @@ public final class ClipboardSpeaker {
             isSpeaking: false,
             isPaused: false,
             currentParagraphIndex: 0,
-            paragraphCount: 0
+            paragraphCount: 0,
+            currentParagraphText: ""
         )
     }
 
@@ -225,11 +241,13 @@ public final class ClipboardSpeaker {
 
     public var playbackState: PlaybackState {
         guard isSpeaking else { return .idle }
+        let currentText = paragraphs.indices.contains(currentParagraphIndex) ? paragraphs[currentParagraphIndex] : ""
         return PlaybackState(
             isSpeaking: true,
             isPaused: isPaused,
             currentParagraphIndex: currentParagraphIndex,
-            paragraphCount: paragraphs.count
+            paragraphCount: paragraphs.count,
+            currentParagraphText: currentText
         )
     }
 

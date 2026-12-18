@@ -34,6 +34,7 @@ Aplicación gratuita de **ApliArte**: **dictado y transcripción 100 % locales y
 - **Icono persistente en la barra de menú superior**: siempre visible mientras la aplicación está en ejecución (incluso si ocultas la pastilla flotante), reflejando el estado en vivo (`micrófono`, `onda`, `transcribiendo`, `altavoz`) con acceso completo a todos los ajustes y a **Mostrar/Ocultar pastilla flotante**.
 - **Lectura del portapapeles por párrafos bajo demanda**: divide automáticamente el texto plano del portapapeles en párrafos y los lee en español con `AVSpeechSynthesizer`, **sin leer nunca automáticamente al copiar** y **sin modificar ni borrar el portapapeles**.
   - **4 controles claros en la pastilla expandida**: **Párrafo anterior**, **Pausar / Reanudar**, **Párrafo siguiente** y **Detener**, manteniendo el selector de velocidad y colapsando la pastilla al terminar o detener.
+  - **Bocadillo flotante de lectura sin foco**: muestra el párrafo completo que se está leyendo junto a la pastilla sin robar el foco al editor, con indicador de progreso (`1/N`), estado en vivo (`Leyendo` / `En pausa`), cierre automático al terminar o detener y controles compactos **`A-` / `A+`** para ajustar el tamaño de fuente (13–28 pt) persistido entre sesiones.
   - **Atajo de triple toque sin latencia**: en los atajos de doble toque (`2× ⌘ Cmd`, `2× Ctrl Izq`, `2× ⌥ Opt`), 2 toques inician el dictado al instante y **3 toques rápidos del mismo modificador** lanzan la lectura del portapapeles.
   - **3 velocidades naturales (`1`, `2`, `3`)**: selector compacto junto a los controles que cicla `1 → 2 → 3 → 1` y guarda tu preferencia.
   - **Selector de voz en español**: submenú **Voz de lectura (español)** con opción **Automática** y todas las voces en español instaladas en macOS.
@@ -88,7 +89,7 @@ Los modelos descargados se verifican por tamaño y suma SHA-256 antes de guardar
 
 1. Copia cualquier texto plano al portapapeles (incluso varios párrafos).
 2. Pulsa el botón de **altavoz** en la pastilla, elige **Leer portapapeles** en la barra superior o pulsa **3 veces seguidas la tecla modificadora activa** (`3× Comando`, `3× Control izquierdo` o `3× Opción`) sin añadir latencia al dictado normal de 2 toques.
-3. Mientras lee, la pastilla se expande mostrando **Párrafo anterior**, **Pausar / Reanudar**, **Párrafo siguiente** y **Detener**, además del botón **`1` / `2` / `3`** para alternar entre velocidad normal, rápida y muy rápida. Al terminar el último párrafo o pulsar **Detener**, la pastilla vuelve automáticamente a su tamaño compacto.
+3. Mientras lee, la pastilla se expande mostrando **Párrafo anterior**, **Pausar / Reanudar**, **Párrafo siguiente** y **Detener**, además del botón **`1` / `2` / `3`** para alternar entre velocidad normal, rápida y muy rápida. Al mismo tiempo se abre un **bocadillo flotante de lectura** (sin robar el foco al editor) con el párrafo completo en curso, el indicador `1/N` y botones **`A-` / `A+`** para ajustar el tamaño de letra y recordarlo entre sesiones. Al terminar el último párrafo o pulsar **Detener**, el bocadillo se cierra automáticamente y la pastilla vuelve a su tamaño compacto.
 4. Puedes elegir tu voz preferida en **Ajustes → Voz de lectura (español)**.
 
 ### Abrir al iniciar sesión
