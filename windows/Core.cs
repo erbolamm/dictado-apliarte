@@ -72,3 +72,32 @@ public sealed class ReadingFont
         File.WriteAllText(path, Points.ToString());
     }
 }
+
+public sealed class Preferences
+{
+    public double? X { get; set; }
+    public double? Y { get; set; }
+    public string Voice { get; set; } = "";
+    public int Rate { get; set; }
+    public bool LeftControl { get; set; }
+    public bool Local { get; set; }
+    public string Cli { get; set; } = "";
+    public string Model { get; set; } = "";
+    public bool Ready() => Local && Path.IsPathFullyQualified(Cli)
+        && Path.GetFileName(Cli).Equals("whisper-cli.exe", StringComparison.OrdinalIgnoreCase)
+        && File.Exists(Cli) && Path.IsPathFullyQualified(Model) && File.Exists(Model);
+
+    public static Preferences Load(string path)
+    {
+        try
+        {
+            var p = System.Text.Json.JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path)) ?? new();
+            p.Rate = Math.Clamp(p.Rate, -10, 10);
+            p.Cli ??= "";
+            p.Model ??= "";
+            return p;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        { return new(); }
+    }
+}

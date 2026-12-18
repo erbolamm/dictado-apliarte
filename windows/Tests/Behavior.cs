@@ -87,3 +87,52 @@ public class Behavior
         Assert.Equal(Gesture.None, Tap(1000));
     }
 }
+
+public class SettingsTests
+{
+    [Theory]
+    [InlineData(-20,-10)]
+    [InlineData(20,10)]
+    [InlineData(3,3)]
+    public void RateLimits(int input, int expected)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new Preferences
+                { Rate = input, X = 54, LeftControl = true }));
+            var p = Preferences.Load(file);
+            Assert.Equal(expected, p.Rate);
+            Assert.Equal(54d, p.X);
+            Assert.True(p.LeftControl);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void InvalidConfigUsesWindows()
+    {
+        var file = Path.GetTempFileName();
+        try { Assert.False(Preferences.Load(file).Local); }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void WhisperRequiresBothFilesAndOptIn()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var p = new Preferences { Cli = Path.Combine(dir.FullName,"whisper-cli.exe"),
+                Model = Path.Combine(dir.FullName,"model.bin") };
+            File.WriteAllText(p.Cli,"");
+            p.Local = true;
+            Assert.False(p.Ready());
+            File.WriteAllText(p.Model,"");
+            Assert.True(p.Ready());
+            p.Local = false;
+            Assert.False(p.Ready());
+        }
+        finally { dir.Delete(true); }
+    }
+}
