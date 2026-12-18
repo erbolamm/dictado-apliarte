@@ -14,21 +14,22 @@ using System.Windows.Threading;
 
 namespace Dictado;
 
-sealed class Program
+sealed partial class Program
 {
     [STAThread]
     static int Main(string[] args)
     {
-        using var mutex = new Mutex(true, "Local\\DictadoApliArte", out bool first);
+        using var mutex = new Mutex(true, args.Contains("--self-test") ? "DictadoOverlayTest" : "Local\\DictadoApliArte", out bool first);
         if (!first) return 2;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var program = new Program();
         program.Setup();
-        using var keyboard = new Native(app.Dispatcher, program.Handle);
+        using var keyboard = new Native(app.Dispatcher, program.Handle, program.options);
         if (args.Contains("--self-test")) app.Dispatcher.InvokeAsync(program.CheckOverlay);
         int code = app.Run();
-        program.engine?.Dispose();
+        program.CancelCapture();
+        program.tray.Dispose();
         program.voice.Dispose();
         return code;
     }
@@ -77,7 +78,7 @@ sealed class Program
         var b = new Button
         {
             Content = symbol, ToolTip = hint, Focusable = false, MinWidth = 30,
-            Background = Brushes.DarkSlateGray, Foreground = Brushes.White,
+            Background = Brushes.Transparent, Foreground = Accent,
             BorderThickness = new Thickness(0), Margin = new Thickness(2), Padding = new Thickness(5,4,5,4)
         };
         b.Click += (_, _) => click();
@@ -95,9 +96,9 @@ sealed class Program
             SizeToContent = SizeToContent.WidthAndHeight,
             Content = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(245, 20, 24, 28)),
+                Background = new SolidColorBrush(Color.FromArgb(255, 20, 22, 34)),
                 CornerRadius = new CornerRadius(radius), Padding = new Thickness(12, 7, 12, 7),
-                BorderBrush = Brushes.Teal, BorderThickness = new Thickness(1), Child = child
+                BorderBrush = new SolidColorBrush(Color.FromArgb(110,94,206,245)), BorderThickness = new Thickness(1), Child = child
             }
         };
         w.SourceInitialized += (_, _) => Native.NoActivate(w);
@@ -107,10 +108,14 @@ sealed class Program
     void Place()
     {
         var area = SystemParameters.WorkArea;
-        pill.Left = area.Left + (area.Width - pill.ActualWidth) / 2;
-        pill.Top = area.Bottom - pill.ActualHeight - 24;
-        bubble.Left = area.Left + (area.Width - bubble.ActualWidth) / 2;
-        bubble.Top = pill.Top - bubble.ActualHeight - 10;
+        double x = options.X ?? area.Left + (area.Width - pill.ActualWidth) / 2;
+        double y = options.Y ?? area.Bottom - pill.ActualHeight - 24;
+        pill.Left = Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - pill.ActualWidth));
+        pill.Top = Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - pill.ActualHeight));
+        bubble.Left = Math.Clamp(pill.Left + (pill.ActualWidth - bubble.ActualWidth)/2,
+            area.Left, Math.Max(area.Left, area.Right - bubble.ActualWidth));
+        double above = pill.Top - bubble.ActualHeight - 10;
+        bubble.Top = above >= area.Top ? above : Math.Min(area.Bottom - bubble.ActualHeight, pill.Top + pill.ActualHeight + 10);
     }
 
     void Setup()
@@ -119,6 +124,7 @@ sealed class Program
         bubble = Overlay(content, 16);
         pill.SizeChanged += (_, _) => Place();
         bubble.SizeChanged += (_, _) => Place();
+        SetupControls();
         bar.Children.Add(meter);
         bar.Children.Add(status);
         bar.Children.Add(controls);
@@ -126,7 +132,7 @@ sealed class Program
         pause = Add(controls, "Ⅱ", "Pausar o continuar", Toggle);
         next = Add(controls, "⏭", "Párrafo siguiente", () => Move(1));
         Add(controls, "■", "Detener", Stop);
-        Add(bar, "×", "Salir de Dictado ApliArte", () => Application.Current.Shutdown());
+        IconButton("\uE713", "Ajustes", Settings);
         title.Foreground = Brushes.Turquoise;
         header.Children.Add(title);
         smaller = Add(header, "A−", "Reducir letra", () => Resize(-2));
@@ -149,7 +155,9 @@ sealed class Program
         var spanish = voice.GetInstalledVoices().Where(v => v.Enabled)
             .Select(v => v.VoiceInfo).OrderByDescending(v => v.Culture.Name == "es-ES")
             .FirstOrDefault(v => v.Culture.TwoLetterISOLanguageName == "es");
-        if (spanish != null) voice.SelectVoice(spanish.Name);
+        voice.Rate = options.Rate;
+        if (Voices().Contains(options.Voice)) voice.SelectVoice(options.Voice);
+        else if (spanish != null) voice.SelectVoice(spanish.Name);
         Refresh();
         pill.Show();
     }
@@ -166,6 +174,10 @@ sealed class Program
     void Status(string text)
     {
         status.Text = text;
+        status.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
+        bool active = engine != null || whisper != null;
+        mic.BeginAnimation(UIElement.OpacityProperty, active && !stopping ? pulse : null);
+        mic.Foreground = active ? Brushes.Salmon : Accent;
         meter.Visibility = engine == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -175,7 +187,7 @@ sealed class Program
         if (!reader.Active)
         {
             bubble.Hide();
-            Status("●  Ctrl derecho ×2 dictar · ×3 leer");
+            Status("");
             return;
         }
         Status(reader.Paused ? "En pausa" : "Leyendo");
@@ -231,18 +243,63 @@ sealed class Program
 
     void CancelCapture()
     {
+        whisper?.Dispose();
+        whisper = null;
         var old = engine;
         engine = null;
         stopping = false;
         old?.Dispose();
     }
 
-    void Dictate()
+    void Insert(string text)
+    {
+        if (text.Length == 0) { Status("Sin voz reconocida"); return; }
+        try
+        {
+            var original = Clipboard.GetDataObject();
+            var snapshot = new DataObject();
+            if (original != null)
+                foreach (var format in original.GetFormats(false))
+                    if (original.GetData(format, false) is object value)
+                        snapshot.SetData(format, value, false);
+            Clipboard.SetText(text);
+            var sequence = Native.GetClipboardSequenceNumber();
+            if (target == 0 || Native.GetForegroundWindow() != target || !Native.Paste())
+                Status("Texto copiado · Ctrl+V");
+            else
+            {
+                Refresh();
+                RestoreClipboard(snapshot, sequence);
+            }
+        }
+        catch (Exception) { Status("Portapapeles ocupado"); }
+    }
+
+    async void Dictate()
     {
         if (stopping) return;
         if (reader.Active) Stop();
         try
         {
+            if (whisper is Whisper recording)
+            {
+                stopping = true;
+                Status("Transcribiendo…");
+                try
+                {
+                    var text = await recording.Finish(options);
+                    if (whisper != recording) return;
+                    CancelCapture();
+                    Insert(text);
+                }
+                catch (Exception)
+                {
+                    if (whisper != recording) return;
+                    CancelCapture();
+                    Status("Error de Whisper · revisa el modelo");
+                }
+                return;
+            }
             if (engine != null)
             {
                 stopping = true;
@@ -251,6 +308,13 @@ sealed class Program
                 return;
             }
             target = Native.GetForegroundWindow();
+            if (options.Ready())
+            {
+                whisper = new Whisper();
+                whisper.Start();
+                Status("Escuchando · Whisper");
+                return;
+            }
             var info = SpeechRecognitionEngine.InstalledRecognizers()
                 .OrderByDescending(r => r.Culture.Name == "es-ES")
                 .FirstOrDefault(r => r.Culture.TwoLetterISOLanguageName == "es");
@@ -274,29 +338,10 @@ sealed class Program
                 CancelCapture();
                 if (e.Error != null) { AudioError(); return; }
                 var text = result.ToString().Trim();
-                if (text.Length == 0) { Status("Sin voz reconocida"); return; }
-                try
-                {
-                    var original = Clipboard.GetDataObject();
-                    var snapshot = new DataObject();
-                    if (original != null)
-                        foreach (var format in original.GetFormats(false))
-                            if (original.GetData(format, false) is object value)
-                                snapshot.SetData(format, value, false);
-                    Clipboard.SetText(text);
-                    var sequence = Native.GetClipboardSequenceNumber();
-                    if (target == 0 || Native.GetForegroundWindow() != target || !Native.Paste())
-                        Status("Texto copiado · Ctrl+V");
-                    else
-                    {
-                        Refresh();
-                        RestoreClipboard(snapshot, sequence);
-                    }
-                }
-                catch (Exception) { Status("Portapapeles ocupado"); }
+                Insert(text);
             };
             capture.RecognizeAsync(RecognizeMode.Multiple);
-            Status("Escuchando…");
+            Status(options.Local ? "Whisper sin configurar · escuchando con Windows" : "Escuchando…");
         }
         catch (Exception) { CancelCapture(); AudioError(); }
     }

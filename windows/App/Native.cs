@@ -14,13 +14,13 @@ sealed class Native : IDisposable
     readonly nint hook;
     readonly Taps taps = new();
 
-    public Native(Dispatcher dispatcher, Action<Gesture> handle)
+    public Native(Dispatcher dispatcher, Action<Gesture> handle, Preferences options)
     {
         callback = (code, message, data) =>
         {
             if (code >= 0 && (Marshal.ReadInt32(data, 8) & 16) == 0)
             {
-                var gesture = taps.Key(Marshal.ReadInt32(data) == 0xA3,
+                var gesture = taps.Key(Marshal.ReadInt32(data) == (options.LeftControl ? 0xA2 : 0xA3),
                     (int)message is 0x100 or 0x104, Environment.TickCount64);
                 if (gesture != Gesture.None) dispatcher.InvokeAsync(() => handle(gesture));
             }
