@@ -30,10 +30,12 @@ Aplicación gratuita de **ApliArte**: **dictado y transcripción 100 % locales y
 
 - **Dictado local con Whisper (`whisper.cpp`)**: transcripción sin conexión en español e inglés, pegando directamente en la aplicación activa sin alterar el foco.
 - **Recuperación automática de audio y Bluetooth**: crea un motor `AVAudioEngine` limpio por sesión, se recupera automáticamente ante cambios de dispositivo o perfil Bluetooth (A2DP ↔ HFP) y reintenta fallos transitorios de CoreAudio sin bloquear la interfaz.
-- **Pastilla flotante compacta sin foco**: muestra únicamente `[indicador] [micrófono] [altavoz] [velocidad 1/2/3] [ajustes]` en reposo y se expande con visualizador de onda al dictar.
+- **Pastilla flotante compacta sin foco**: muestra únicamente `[indicador] [micrófono] [altavoz] [velocidad 1/2/3] [ajustes]` en reposo, se expande con visualizador de onda al dictar y se expande con controles de reproducción por párrafos al leer el portapapeles (contrayéndose automáticamente al terminar o detener).
 - **Icono persistente en la barra de menú superior**: siempre visible mientras la aplicación está en ejecución (incluso si ocultas la pastilla flotante), reflejando el estado en vivo (`micrófono`, `onda`, `transcribiendo`, `altavoz`) con acceso completo a todos los ajustes y a **Mostrar/Ocultar pastilla flotante**.
-- **Lectura del portapapeles bajo demanda**: botón de altavoz que lee el texto plano del portapapeles en español usando `AVSpeechSynthesizer`, **sin leer nunca automáticamente al copiar** y **sin modificar ni borrar el portapapeles**. Se detiene al instante si vuelves a pulsarlo o si inicias un dictado.
-  - **3 velocidades naturales (`1`, `2`, `3`)**: selector compacto junto al altavoz que cicla `1 → 2 → 3 → 1` y guarda tu preferencia.
+- **Lectura del portapapeles por párrafos bajo demanda**: divide automáticamente el texto plano del portapapeles en párrafos y los lee en español con `AVSpeechSynthesizer`, **sin leer nunca automáticamente al copiar** y **sin modificar ni borrar el portapapeles**.
+  - **4 controles claros en la pastilla expandida**: **Párrafo anterior**, **Pausar / Reanudar**, **Párrafo siguiente** y **Detener**, manteniendo el selector de velocidad y colapsando la pastilla al terminar o detener.
+  - **Atajo de triple toque sin latencia**: en los atajos de doble toque (`2× ⌘ Cmd`, `2× Ctrl Izq`, `2× ⌥ Opt`), 2 toques inician el dictado al instante y **3 toques rápidos del mismo modificador** lanzan la lectura del portapapeles.
+  - **3 velocidades naturales (`1`, `2`, `3`)**: selector compacto junto a los controles que cicla `1 → 2 → 3 → 1` y guarda tu preferencia.
   - **Selector de voz en español**: submenú **Voz de lectura (español)** con opción **Automática** y todas las voces en español instaladas en macOS.
 - **Sonidos de dictado**: avisos sonoros nativos (`Tink` al iniciar escucha, `Pop` al detener o cancelar) seguros con auriculares Bluetooth y configurables desde **Sonidos de dictado** en Ajustes (activados por defecto).
 - **Abrir al iniciar sesión**: registro nativo en macOS mediante `SMAppService`.
@@ -84,9 +86,10 @@ Los modelos descargados se verifican por tamaño y suma SHA-256 antes de guardar
 
 ### Leer el portapapeles en voz alta
 
-1. Copia cualquier texto plano al portapapeles.
-2. Pulsa el botón de **altavoz** en la pastilla (o **Leer portapapeles** en el icono de la barra superior) para escucharlo en español.
-3. Pulsa el botón **`1` / `2` / `3`** para alternar entre velocidad normal, rápida y muy rápida, o elige tu voz preferida en **Ajustes → Voz de lectura (español)**.
+1. Copia cualquier texto plano al portapapeles (incluso varios párrafos).
+2. Pulsa el botón de **altavoz** en la pastilla, elige **Leer portapapeles** en la barra superior o pulsa **3 veces seguidas la tecla modificadora activa** (`3× Comando`, `3× Control izquierdo` o `3× Opción`) sin añadir latencia al dictado normal de 2 toques.
+3. Mientras lee, la pastilla se expande mostrando **Párrafo anterior**, **Pausar / Reanudar**, **Párrafo siguiente** y **Detener**, además del botón **`1` / `2` / `3`** para alternar entre velocidad normal, rápida y muy rápida. Al terminar el último párrafo o pulsar **Detener**, la pastilla vuelve automáticamente a su tamaño compacto.
+4. Puedes elegir tu voz preferida en **Ajustes → Voz de lectura (español)**.
 
 ### Abrir al iniciar sesión
 

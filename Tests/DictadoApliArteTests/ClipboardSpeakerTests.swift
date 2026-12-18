@@ -295,6 +295,156 @@ final class ClipboardSpeakerTests: XCTestCase {
         let systemSpanish = SystemSpeechSynthesizer.spanishVoices(from: AVSpeechSynthesisVoice.speechVoices())
         XCTAssertTrue(systemSpanish.allSatisfy { $0.language.lowercased().hasPrefix("es") })
     }
+
+    func testSplitsClipboardIntoNonEmptyParagraphsAndAutoAdvancesToCompletion() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let raw = "  Primer párrafo.\r\n\r\n   \nSegundo párrafo.\nTercer párrafo.  "
+        XCTAssertEqual(
+            ClipboardSpeaker.splitParagraphs(raw),
+            ["Primer párrafo.", "Segundo párrafo.", "Tercer párrafo."]
+        )
+
+        let clipboard = FakeClipboardProvider(text: raw)
+        let synthesizer = FakeSpeechSynthesizer()
+        let speaker = ClipboardSpeaker(clipboard: clipboard, synthesizer: synthesizer, defaults: defaults)
+
+        var playbackHistory: [ClipboardSpeaker.PlaybackState] = []
+        speaker.onPlaybackStateChanged = { playbackHistory.append($0) }
+
+        XCTAssertNil(speaker.toggle())
+        XCTAssertEqual(speaker.currentParagraphIndex, 0)
+        XCTAssertEqual(speaker.paragraphs.count, 3)
+        XCTAssertFalse(speaker.playbackState.canGoToPrevious)
+        XCTAssertTrue(speaker.playbackState.canGoToNext)
+        XCTAssertEqual(synthesizer.spokenItems.map(\.text), ["Primer párrafo."])
+
+        synthesizer.simulateFinish()
+        XCTAssertEqual(speaker.currentParagraphIndex, 1)
+        XCTAssertTrue(speaker.playbackState.canGoToPrevious)
+        XCTAssertTrue(speaker.playbackState.canGoToNext)
+        XCTAssertEqual(synthesizer.spokenItems.map(\.text), ["Primer párrafo.", "Segundo párrafo."])
+
+        synthesizer.simulateFinish()
+        XCTAssertEqual(speaker.currentParagraphIndex, 2)
+        XCTAssertTrue(speaker.playbackState.canGoToPrevious)
+        XCTAssertFalse(speaker.playbackState.canGoToNext)
+        XCTAssertEqual(synthesizer.spokenItems.map(\.text), ["Primer párrafo.", "Segundo párrafo.", "Tercer párrafo."])
+
+        synthesizer.simulateFinish()
+        XCTAssertFalse(speaker.isSpeaking)
+        XCTAssertFalse(speaker.isPaused)
+        XCTAssertTrue(speaker.paragraphs.isEmpty)
+        XCTAssertEqual(speaker.playbackState, .idle)
+        XCTAssertEqual(playbackHistory.last, .idle)
+    }
+
+    func testPauseAndResumeTogglePlaybackStateReliably() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let clipboard = FakeClipboardProvider(text: "Uno\nDos")
+        let synthesizer = FakeSpeechSynthesizer()
+        let speaker = ClipboardSpeaker(clipboard: clipboard, synthesizer: synthesizer, defaults: defaults)
+
+        XCTAssertFalse(speaker.togglePause())
+
+        XCTAssertNil(speaker.toggle())
+        XCTAssertTrue(speaker.isSpeaking)
+        XCTAssertFalse(speaker.isPaused)
+
+        XCTAssertTrue(speaker.togglePause())
+        XCTAssertTrue(speaker.isSpeaking)
+        XCTAssertTrue(speaker.isPaused)
+        XCTAssertEqual(synthesizer.pauseCount, 1)
+
+        XCTAssertTrue(speaker.togglePause())
+        XCTAssertTrue(speaker.isSpeaking)
+        XCTAssertFalse(speaker.isPaused)
+        XCTAssertEqual(synthesizer.resumeCount, 1)
+
+        XCTAssertTrue(speaker.togglePause())
+        XCTAssertTrue(speaker.isPaused)
+
+        speaker.stop()
+        XCTAssertFalse(speaker.isSpeaking)
+        XCTAssertFalse(speaker.isPaused)
+        XCTAssertEqual(synthesizer.stopCount, 1)
+        XCTAssertEqual(speaker.playbackState, .idle)
+    }
+
+    func testPreviousAndNextParagraphNavigationAndBounds() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let clipboard = FakeClipboardProvider(text: "P1\n\nP2\n\nP3")
+        let synthesizer = FakeSpeechSynthesizer()
+        let speaker = ClipboardSpeaker(clipboard: clipboard, synthesizer: synthesizer, defaults: defaults)
+
+        XCTAssertNil(speaker.toggle())
+        XCTAssertFalse(speaker.previousParagraph())
+        XCTAssertEqual(speaker.currentParagraphIndex, 0)
+
+        XCTAssertTrue(speaker.nextParagraph())
+        XCTAssertEqual(speaker.currentParagraphIndex, 1)
+        XCTAssertEqual(synthesizer.spokenItems.last?.text, "P2")
+
+        XCTAssertTrue(speaker.togglePause())
+        XCTAssertTrue(speaker.isPaused)
+
+        XCTAssertTrue(speaker.nextParagraph())
+        XCTAssertEqual(speaker.currentParagraphIndex, 2)
+        XCTAssertFalse(speaker.isPaused)
+        XCTAssertEqual(synthesizer.spokenItems.last?.text, "P3")
+
+        XCTAssertFalse(speaker.nextParagraph())
+        XCTAssertEqual(speaker.currentParagraphIndex, 2)
+
+        XCTAssertTrue(speaker.previousParagraph())
+        XCTAssertEqual(speaker.currentParagraphIndex, 1)
+        XCTAssertEqual(synthesizer.spokenItems.last?.text, "P2")
+    }
+
+    func testPillViewControllerExpandsPlaybackControlsWhileSpeakingAndCleansUpOnStop() {
+        let controller = PillViewController()
+        controller.loadView()
+
+        let stack = controller.view.subviews.compactMap { $0 as? NSStackView }.first
+        XCTAssertNotNil(stack)
+
+        let idleViews = stack?.arrangedSubviews.filter { !$0.isHidden } ?? []
+        XCTAssertEqual(idleViews.count, 5, "Idle pill must show [dot, mic, speaker, speed, gear]")
+
+        controller.setPlaybackState(
+            ClipboardSpeaker.PlaybackState(isSpeaking: true, isPaused: false, currentParagraphIndex: 0, paragraphCount: 3)
+        )
+        let playingViews = stack?.arrangedSubviews.filter { !$0.isHidden } ?? []
+        XCTAssertEqual(playingViews.count, 8, "Speaking pill must show [dot, mic, prev, pause/resume, next, stop, speed, gear]")
+
+        let buttons = playingViews.compactMap { $0 as? NSButton }
+        let prevButton = buttons.first { $0.toolTip?.hasPrefix("Párrafo anterior") == true }
+        let pauseButton = buttons.first { $0.toolTip == "Pausar lectura" }
+        let nextButton = buttons.first { $0.toolTip?.hasPrefix("Párrafo siguiente") == true }
+        let stopButton = buttons.first { $0.toolTip == "Detener lectura en voz alta" }
+        XCTAssertNotNil(prevButton)
+        XCTAssertNotNil(pauseButton)
+        XCTAssertNotNil(nextButton)
+        XCTAssertNotNil(stopButton)
+        XCTAssertEqual(prevButton?.isEnabled, false)
+        XCTAssertEqual(nextButton?.isEnabled, true)
+
+        controller.setPlaybackState(
+            ClipboardSpeaker.PlaybackState(isSpeaking: true, isPaused: true, currentParagraphIndex: 1, paragraphCount: 3)
+        )
+        XCTAssertEqual(prevButton?.isEnabled, true)
+        XCTAssertEqual(nextButton?.isEnabled, true)
+        XCTAssertEqual(pauseButton?.toolTip, "Reanudar lectura")
+
+        controller.setPlaybackState(.idle)
+        let restoredIdleViews = stack?.arrangedSubviews.filter { !$0.isHidden } ?? []
+        XCTAssertEqual(restoredIdleViews.count, 5, "Stopping reading must restore compact 5-item idle pill")
+    }
 }
 
 private final class FakeClipboardProvider: ClipboardTextProvider {
@@ -319,17 +469,38 @@ private final class FakeSpeechSynthesizer: SpeechSynthesizing {
 
     var onDidFinish: (() -> Void)?
     var shouldSucceed = true
+    var shouldPauseSucceed = true
+    var shouldResumeSucceed = true
     var voices: [SpeechVoiceOption] = []
     private(set) var spokenItems: [SpokenItem] = []
+    private(set) var pauseCount = 0
+    private(set) var resumeCount = 0
     private(set) var stopCount = 0
+    private(set) var isPaused = false
 
     func speak(_ text: String, language: String, rate: Float, voiceIdentifier: String?) -> Bool {
         guard shouldSucceed else { return false }
+        isPaused = false
         spokenItems.append(SpokenItem(text: text, language: language, rate: rate, voiceIdentifier: voiceIdentifier))
         return true
     }
 
+    func pause() -> Bool {
+        guard shouldPauseSucceed, !isPaused else { return false }
+        isPaused = true
+        pauseCount += 1
+        return true
+    }
+
+    func resume() -> Bool {
+        guard shouldResumeSucceed, isPaused else { return false }
+        isPaused = false
+        resumeCount += 1
+        return true
+    }
+
     func stop() {
+        isPaused = false
         stopCount += 1
     }
 

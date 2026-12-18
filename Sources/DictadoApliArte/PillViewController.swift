@@ -63,13 +63,18 @@ public final class PillViewController: NSViewController {
     private let stackView = NSStackView()
     private let micButton = NSButton()
     private let speakerButton = NSButton()
+    private let previousParagraphButton = NSButton()
+    private let pauseResumeButton = NSButton()
+    private let nextParagraphButton = NSButton()
+    private let stopReadingButton = NSButton()
     private let speedButton = NSButton()
     private let statusIndicator = NSView()
     private let settingsButton = NSButton()
     private let modelMenu = WhisperModelMenu()
     private lazy var launchAtLogin = LaunchAtLoginManager()
     private var showsLoginNotice = false
-    private var isSpeaking = false
+    private var playbackState: ClipboardSpeaker.PlaybackState = .idle
+    private var isSpeaking: Bool { playbackState.isSpeaking }
     private var transientNoticeWorkItem: DispatchWorkItem?
     private let errorLabel = NSTextField(labelWithString: "")
     private let recordingLabel = NSTextField(labelWithString: "Escuchando…")
@@ -77,6 +82,10 @@ public final class PillViewController: NSViewController {
 
     public var onMicTapped: (() -> Void)?
     public var onSpeakerTapped: (() -> Void)?
+    public var onStopReadingTapped: (() -> Void)?
+    public var onPauseResumeTapped: (() -> Void)?
+    public var onPreviousParagraphTapped: (() -> Void)?
+    public var onNextParagraphTapped: (() -> Void)?
     public var onSpeedTapped: (() -> Void)?
     public var onTogglePillVisibility: (() -> Void)?
     public var isPillVisibleProvider: (() -> Bool)?
@@ -138,6 +147,47 @@ public final class PillViewController: NSViewController {
         speakerButton.action = #selector(speakerClicked)
         speakerButton.toolTip = "Leer portapapeles en voz alta"
         stackView.addArrangedSubview(speakerButton)
+
+        // 2b-controles. Controles expandidos de reproducción por párrafos (visibles solo al leer)
+        previousParagraphButton.bezelStyle = .inline
+        previousParagraphButton.isBordered = false
+        previousParagraphButton.image = NSImage(systemSymbolName: "backward.end.fill", accessibilityDescription: "Párrafo anterior")
+        previousParagraphButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
+        previousParagraphButton.target = self
+        previousParagraphButton.action = #selector(previousParagraphClicked)
+        previousParagraphButton.toolTip = "Párrafo anterior"
+        previousParagraphButton.isHidden = true
+        stackView.addArrangedSubview(previousParagraphButton)
+
+        pauseResumeButton.bezelStyle = .inline
+        pauseResumeButton.isBordered = false
+        pauseResumeButton.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "Pausar lectura")
+        pauseResumeButton.contentTintColor = NSColor.systemTeal
+        pauseResumeButton.target = self
+        pauseResumeButton.action = #selector(pauseResumeClicked)
+        pauseResumeButton.toolTip = "Pausar lectura"
+        pauseResumeButton.isHidden = true
+        stackView.addArrangedSubview(pauseResumeButton)
+
+        nextParagraphButton.bezelStyle = .inline
+        nextParagraphButton.isBordered = false
+        nextParagraphButton.image = NSImage(systemSymbolName: "forward.end.fill", accessibilityDescription: "Párrafo siguiente")
+        nextParagraphButton.contentTintColor = NSColor(white: 0.85, alpha: 1.0)
+        nextParagraphButton.target = self
+        nextParagraphButton.action = #selector(nextParagraphClicked)
+        nextParagraphButton.toolTip = "Párrafo siguiente"
+        nextParagraphButton.isHidden = true
+        stackView.addArrangedSubview(nextParagraphButton)
+
+        stopReadingButton.bezelStyle = .inline
+        stopReadingButton.isBordered = false
+        stopReadingButton.image = NSImage(systemSymbolName: "stop.circle.fill", accessibilityDescription: "Detener lectura")
+        stopReadingButton.contentTintColor = NSColor.systemTeal
+        stopReadingButton.target = self
+        stopReadingButton.action = #selector(stopReadingClicked)
+        stopReadingButton.toolTip = "Detener lectura en voz alta"
+        stopReadingButton.isHidden = true
+        stackView.addArrangedSubview(stopReadingButton)
 
         // 2c. Botón compacto de velocidad de lectura (1 -> 2 -> 3 -> 1)
         speedButton.bezelStyle = .inline
@@ -203,6 +253,26 @@ public final class PillViewController: NSViewController {
 
     @objc private func speakerClicked() {
         onSpeakerTapped?()
+    }
+
+    @objc private func stopReadingClicked() {
+        if let onStopReadingTapped {
+            onStopReadingTapped()
+        } else {
+            onSpeakerTapped?()
+        }
+    }
+
+    @objc private func pauseResumeClicked() {
+        onPauseResumeTapped?()
+    }
+
+    @objc private func previousParagraphClicked() {
+        onPreviousParagraphTapped?()
+    }
+
+    @objc private func nextParagraphClicked() {
+        onNextParagraphTapped?()
     }
 
     @objc private func speedClicked() {
@@ -447,16 +517,24 @@ public final class PillViewController: NSViewController {
         }
     }
 
+    private func setPlaybackControlsHidden(_ hidden: Bool) {
+        previousParagraphButton.isHidden = hidden
+        pauseResumeButton.isHidden = hidden
+        nextParagraphButton.isHidden = hidden
+        stopReadingButton.isHidden = hidden
+    }
+
     func setProcessing(_ processing: Bool) {
         transientNoticeWorkItem?.cancel()
         transientNoticeWorkItem = nil
         showsLoginNotice = false
         errorLabel.isHidden = true
-        speakerButton.isHidden = false
+        speakerButton.isHidden = isSpeaking
+        setPlaybackControlsHidden(!isSpeaking)
         speedButton.isHidden = false
         micButton.isEnabled = !processing
-        statusIndicator.layer?.backgroundColor = (processing ? NSColor.systemOrange : (isSpeaking ? .systemTeal : .systemGreen)).cgColor
-        statusIndicator.toolTip = processing ? "Transcribiendo localmente…" : (isSpeaking ? "Leyendo portapapeles en voz alta…" : nil)
+        statusIndicator.layer?.backgroundColor = (processing ? NSColor.systemOrange : (isSpeaking ? (playbackState.isPaused ? .systemYellow : .systemTeal) : .systemGreen)).cgColor
+        statusIndicator.toolTip = processing ? "Transcribiendo localmente…" : (isSpeaking ? (playbackState.isPaused ? "Lectura en pausa" : "Leyendo portapapeles en voz alta…") : nil)
         micButton.toolTip = processing ? "Transcribiendo localmente…" : "Iniciar o detener dictado por voz"
     }
 
@@ -469,6 +547,7 @@ public final class PillViewController: NSViewController {
         errorLabel.setAccessibilityLabel(message)
         errorLabel.isHidden = false
         speakerButton.isHidden = true
+        setPlaybackControlsHidden(true)
         speedButton.isHidden = true
         statusIndicator.layer?.backgroundColor = NSColor.systemOrange.cgColor
         statusIndicator.toolTip = message
@@ -487,29 +566,73 @@ public final class PillViewController: NSViewController {
     }
 
     public func setSpeakingState(_ speaking: Bool) {
-        isSpeaking = speaking
         if speaking {
+            let state = playbackState.isSpeaking
+                ? playbackState
+                : ClipboardSpeaker.PlaybackState(isSpeaking: true, isPaused: false, currentParagraphIndex: 0, paragraphCount: 1)
+            setPlaybackState(state)
+        } else {
+            setPlaybackState(.idle)
+        }
+    }
+
+    public func setPlaybackState(_ state: ClipboardSpeaker.PlaybackState) {
+        playbackState = state
+        if state.isSpeaking {
             transientNoticeWorkItem?.cancel()
             transientNoticeWorkItem = nil
-            if !errorLabel.isHidden && !DictationEngine.shared.isRecording {
+            if !DictationEngine.shared.isRecording {
                 errorLabel.isHidden = true
+                speakerButton.isHidden = true
+                setPlaybackControlsHidden(false)
+                speedButton.isHidden = false
+            }
+
+            let pauseSymbol = state.isPaused ? "play.fill" : "pause.fill"
+            let pauseLabel = state.isPaused ? "Reanudar lectura" : "Pausar lectura"
+            pauseResumeButton.image = NSImage(systemSymbolName: pauseSymbol, accessibilityDescription: pauseLabel)
+            pauseResumeButton.contentTintColor = NSColor.systemTeal
+            pauseResumeButton.toolTip = pauseLabel
+
+            let progressSuffix = state.paragraphCount > 1
+                ? " (\(state.currentParagraphIndex + 1)/\(state.paragraphCount))"
+                : ""
+
+            previousParagraphButton.isEnabled = state.canGoToPrevious
+            previousParagraphButton.contentTintColor = state.canGoToPrevious
+                ? NSColor(white: 0.90, alpha: 1.0)
+                : NSColor(white: 0.45, alpha: 0.55)
+            previousParagraphButton.toolTip = "Párrafo anterior\(progressSuffix)"
+
+            nextParagraphButton.isEnabled = state.canGoToNext
+            nextParagraphButton.contentTintColor = state.canGoToNext
+                ? NSColor(white: 0.90, alpha: 1.0)
+                : NSColor(white: 0.45, alpha: 0.55)
+            nextParagraphButton.toolTip = "Párrafo siguiente\(progressSuffix)"
+
+            stopReadingButton.contentTintColor = NSColor.systemTeal
+            stopReadingButton.toolTip = "Detener lectura en voz alta"
+
+            if !DictationEngine.shared.isRecording && !DictationEngine.shared.isProcessing {
+                statusIndicator.layer?.backgroundColor = (state.isPaused ? NSColor.systemYellow : NSColor.systemTeal).cgColor
+                statusIndicator.toolTip = state.isPaused
+                    ? "Lectura en pausa\(progressSuffix)"
+                    : "Leyendo portapapeles\(progressSuffix)…"
+                view.layer?.borderColor = NSColor.systemTeal.withAlphaComponent(0.6).cgColor
+            }
+        } else {
+            setPlaybackControlsHidden(true)
+            if !DictationEngine.shared.isRecording && errorLabel.isHidden {
                 speakerButton.isHidden = false
                 speedButton.isHidden = false
             }
-            speakerButton.image = NSImage(systemSymbolName: "stop.circle.fill", accessibilityDescription: "Detener lectura")
-            speakerButton.contentTintColor = NSColor.systemTeal
-            speakerButton.toolTip = "Detener lectura en voz alta"
-            if !DictationEngine.shared.isRecording && !DictationEngine.shared.isProcessing {
-                statusIndicator.layer?.backgroundColor = NSColor.systemTeal.cgColor
-                statusIndicator.toolTip = "Leyendo portapapeles en voz alta…"
-            }
-        } else {
             speakerButton.image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: "Leer portapapeles")
             speakerButton.contentTintColor = NSColor(white: 0.75, alpha: 1.0)
             speakerButton.toolTip = "Leer portapapeles en voz alta"
             if !DictationEngine.shared.isRecording && !DictationEngine.shared.isProcessing && errorLabel.isHidden {
                 statusIndicator.layer?.backgroundColor = NSColor.systemGreen.cgColor
                 statusIndicator.toolTip = nil
+                view.layer?.borderColor = NSColor(white: 0.3, alpha: 0.5).cgColor
             }
         }
     }
@@ -579,6 +702,7 @@ public final class PillViewController: NSViewController {
             micButton.toolTip = hint
             statusIndicator.layer?.backgroundColor = NSColor.systemRed.cgColor
             speakerButton.isHidden = true
+            setPlaybackControlsHidden(true)
             speedButton.isHidden = true
             settingsButton.isHidden = true
             recordingLabel.isHidden = false
@@ -598,17 +722,20 @@ public final class PillViewController: NSViewController {
         } else {
             statusIndicator.toolTip = nil
             micButton.toolTip = "Iniciar o detener dictado por voz"
-            statusIndicator.layer?.backgroundColor = isSpeaking ? NSColor.systemTeal.cgColor : NSColor.systemGreen.cgColor
+            statusIndicator.layer?.backgroundColor = (isSpeaking ? (playbackState.isPaused ? NSColor.systemYellow : NSColor.systemTeal) : NSColor.systemGreen).cgColor
             statusIndicator.layer?.removeAnimation(forKey: "pulse")
             statusIndicator.layer?.opacity = 1.0
 
             recordingLabel.isHidden = true
             waveformView.isHidden = true
-            speakerButton.isHidden = false
+            speakerButton.isHidden = isSpeaking
+            setPlaybackControlsHidden(!isSpeaking)
             speedButton.isHidden = false
             settingsButton.isHidden = false
 
-            view.layer?.borderColor = NSColor(white: 0.3, alpha: 0.5).cgColor
+            view.layer?.borderColor = isSpeaking
+                ? NSColor.systemTeal.withAlphaComponent(0.6).cgColor
+                : NSColor(white: 0.3, alpha: 0.5).cgColor
         }
     }
 

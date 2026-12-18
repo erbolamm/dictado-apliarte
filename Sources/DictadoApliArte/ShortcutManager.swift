@@ -41,6 +41,7 @@ public final class ShortcutManager {
     public var onStartPushToTalk: (() -> Void)?
     public var onStopPushToTalk: (() -> Void)?
     public var onShortcutTriggered: (() -> Void)?
+    public var onReadClipboardTriggered: (() -> Void)?
     public var onStopToggleRecording: (() -> Void)?
     public var onRecordingStateChanged: ((Bool) -> Void)?
     public var onCancelRequested: (() -> Void)?
@@ -51,9 +52,11 @@ public final class ShortcutManager {
     public private(set) var isPushToTalkActive = false
 
     private var lastModifierPress: (key: UInt16, time: TimeInterval)?
+    private var pendingTripleTap: (key: UInt16, time: TimeInterval)?
     private var pressedModifierKeys = Set<UInt16>()
     private var toggleStartedAt: TimeInterval?
     private let doubleTapThreshold: TimeInterval = 0.40
+    private let tripleTapThreshold: TimeInterval = 0.40
     private let startDebounce: TimeInterval = 0.25
     private let defaults: UserDefaults
     private let now: () -> TimeInterval
@@ -82,6 +85,7 @@ public final class ShortcutManager {
         } else {
             toggleStartedAt = nil
             isPushToTalkActive = false
+            pendingTripleTap = nil
         }
     }
 
@@ -93,6 +97,7 @@ public final class ShortcutManager {
     public func setShortcut(_ shortcut: ShortcutConfig) {
         self.activeShortcut = shortcut
         lastModifierPress = nil
+        pendingTripleTap = nil
         if let encoded = try? JSONEncoder().encode(shortcut) {
             defaults.set(encoded, forKey: userDefaultsKey)
         }
@@ -138,6 +143,7 @@ public final class ShortcutManager {
     public func startRecording(completion: ((ShortcutConfig) -> Void)? = nil) {
         isRecording = true
         lastModifierPress = nil
+        pendingTripleTap = nil
         onRecordingStateChanged?(true)
         self.recordingCompletion = completion
     }
@@ -145,6 +151,7 @@ public final class ShortcutManager {
     public func cancelRecording() {
         isRecording = false
         lastModifierPress = nil
+        pendingTripleTap = nil
         recordingCompletion = nil
         onRecordingStateChanged?(false)
     }
@@ -165,8 +172,27 @@ public final class ShortcutManager {
             toggleStartedAt = nil
             isPushToTalkActive = false
             lastModifierPress = nil
+            pendingTripleTap = nil
             onCancelRequested?()
             return
+        }
+
+        // Un tercer toque rápido del mismo modificador convierte el doble toque en lectura del portapapeles
+        // sin añadir latencia al dictado normal de dos toques.
+        if let pending = pendingTripleTap {
+            let withinWindow = now() - pending.time <= tripleTapThreshold
+            if modifierPressed && withinWindow && event.keyCode == pending.key {
+                pendingTripleTap = nil
+                lastModifierPress = nil
+                toggleStartedAt = nil
+                isPushToTalkActive = false
+                onCancelRequested?()
+                onReadClipboardTriggered?()
+                return
+            }
+            if event.type == .keyDown || modifierPressed || !withinWindow {
+                pendingTripleTap = nil
+            }
         }
 
         if let started = toggleStartedAt {
@@ -194,6 +220,7 @@ public final class ShortcutManager {
 
     private func handleKeyDownEvent(_ event: NSEvent) {
         lastModifierPress = nil
+        pendingTripleTap = nil
         if activeShortcut == .holdControlSpace && event.keyCode == 49 && event.modifierFlags.contains(.control) {
             if !isPushToTalkActive {
                 isPushToTalkActive = true
@@ -256,6 +283,7 @@ public final class ShortcutManager {
         if !matches {
             lastModifierPress = nil
         } else if isDoubleTap(key) {
+            pendingTripleTap = (key, now())
             onShortcutTriggered?()
         }
     }

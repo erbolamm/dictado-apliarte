@@ -31,6 +31,8 @@ public struct SpeechVoiceOption: Equatable {
 protocol SpeechSynthesizing: AnyObject {
     var onDidFinish: (() -> Void)? { get set }
     func speak(_ text: String, language: String, rate: Float, voiceIdentifier: String?) -> Bool
+    func pause() -> Bool
+    func resume() -> Bool
     func stop()
     func availableSpanishVoices() -> [SpeechVoiceOption]
 }
@@ -49,14 +51,30 @@ final class SystemSpeechSynthesizer: NSObject, SpeechSynthesizing, AVSpeechSynth
         let utterance = AVSpeechUtterance(string: text)
         utterance.rate = rate
         utterance.voice = Self.resolveVoice(identifier: voiceIdentifier, language: language)
+        activeUtterance = nil
+        if synthesizer.isSpeaking || synthesizer.isPaused {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
         activeUtterance = utterance
         synthesizer.speak(utterance)
         return true
     }
 
+    func pause() -> Bool {
+        guard activeUtterance != nil, synthesizer.isSpeaking, !synthesizer.isPaused else { return false }
+        return synthesizer.pauseSpeaking(at: .immediate)
+    }
+
+    func resume() -> Bool {
+        guard activeUtterance != nil, synthesizer.isPaused else { return false }
+        return synthesizer.continueSpeaking()
+    }
+
     func stop() {
         activeUtterance = nil
-        synthesizer.stopSpeaking(at: .immediate)
+        if synthesizer.isSpeaking || synthesizer.isPaused {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
     }
 
     func availableSpanishVoices() -> [SpeechVoiceOption] {
@@ -168,16 +186,61 @@ public final class ClipboardSpeaker {
         }
     }
 
+    public struct PlaybackState: Equatable {
+        public let isSpeaking: Bool
+        public let isPaused: Bool
+        public let currentParagraphIndex: Int
+        public let paragraphCount: Int
+
+        public var canGoToPrevious: Bool {
+            isSpeaking && currentParagraphIndex > 0
+        }
+
+        public var canGoToNext: Bool {
+            isSpeaking && currentParagraphIndex + 1 < paragraphCount
+        }
+
+        public static let idle = PlaybackState(
+            isSpeaking: false,
+            isPaused: false,
+            currentParagraphIndex: 0,
+            paragraphCount: 0
+        )
+    }
+
     private let clipboard: any ClipboardTextProvider
     private let synthesizer: any SpeechSynthesizing
     private let defaults: UserDefaults
     private let language: String
 
     public private(set) var isSpeaking = false
+    public private(set) var isPaused = false
+    public private(set) var paragraphs: [String] = []
+    public private(set) var currentParagraphIndex = 0
     public private(set) var speed: SpeechSpeed
     public private(set) var selectedVoiceIdentifier: String?
     public var onSpeakingStateChanged: ((Bool) -> Void)?
+    public var onPlaybackStateChanged: ((PlaybackState) -> Void)?
     public var onSpeedChanged: ((SpeechSpeed) -> Void)?
+
+    public var playbackState: PlaybackState {
+        guard isSpeaking else { return .idle }
+        return PlaybackState(
+            isSpeaking: true,
+            isPaused: isPaused,
+            currentParagraphIndex: currentParagraphIndex,
+            paragraphCount: paragraphs.count
+        )
+    }
+
+    public static func splitParagraphs(_ rawText: String) -> [String] {
+        rawText
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
 
     public convenience init(language: String = "es-ES", defaults: UserDefaults = .standard) {
         self.init(
@@ -242,34 +305,116 @@ public final class ClipboardSpeaker {
         guard let rawText = clipboard.plainText() else {
             return .emptyClipboard
         }
-        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
+        let parsedParagraphs = Self.splitParagraphs(rawText)
+        guard let firstParagraph = parsedParagraphs.first else {
             return .emptyClipboard
         }
 
         guard synthesizer.speak(
-            text,
+            firstParagraph,
             language: language,
             rate: speed.utteranceRate,
             voiceIdentifier: selectedVoiceIdentifier
         ) else {
             return .speechUnavailable
         }
+
+        paragraphs = parsedParagraphs
+        currentParagraphIndex = 0
+        isPaused = false
         isSpeaking = true
         onSpeakingStateChanged?(true)
+        onPlaybackStateChanged?(playbackState)
         return nil
+    }
+
+    @discardableResult
+    public func togglePause() -> Bool {
+        guard isSpeaking else { return false }
+        if isPaused {
+            guard synthesizer.resume() else { return false }
+            isPaused = false
+            onPlaybackStateChanged?(playbackState)
+            return true
+        } else {
+            guard synthesizer.pause() else { return false }
+            isPaused = true
+            onPlaybackStateChanged?(playbackState)
+            return true
+        }
+    }
+
+    @discardableResult
+    public func previousParagraph() -> Bool {
+        guard isSpeaking, currentParagraphIndex > 0 else { return false }
+        return jumpToParagraph(at: currentParagraphIndex - 1)
+    }
+
+    @discardableResult
+    public func nextParagraph() -> Bool {
+        guard isSpeaking, currentParagraphIndex + 1 < paragraphs.count else { return false }
+        return jumpToParagraph(at: currentParagraphIndex + 1)
     }
 
     public func stop() {
         guard isSpeaking else { return }
-        isSpeaking = false
+        resetPlaybackState()
         synthesizer.stop()
-        onSpeakingStateChanged?(false)
+        notifyPlaybackEnded()
+    }
+
+    private func jumpToParagraph(at index: Int) -> Bool {
+        guard paragraphs.indices.contains(index) else { return false }
+        synthesizer.stop()
+        guard synthesizer.speak(
+            paragraphs[index],
+            language: language,
+            rate: speed.utteranceRate,
+            voiceIdentifier: selectedVoiceIdentifier
+        ) else {
+            resetPlaybackState()
+            notifyPlaybackEnded()
+            return false
+        }
+        currentParagraphIndex = index
+        isPaused = false
+        onPlaybackStateChanged?(playbackState)
+        return true
     }
 
     private func handleSynthesizerFinished() {
         guard isSpeaking else { return }
+        let nextIndex = currentParagraphIndex + 1
+        if nextIndex < paragraphs.count {
+            guard synthesizer.speak(
+                paragraphs[nextIndex],
+                language: language,
+                rate: speed.utteranceRate,
+                voiceIdentifier: selectedVoiceIdentifier
+            ) else {
+                resetPlaybackState()
+                notifyPlaybackEnded()
+                return
+            }
+            currentParagraphIndex = nextIndex
+            isPaused = false
+            onPlaybackStateChanged?(playbackState)
+            return
+        }
+
+        resetPlaybackState()
+        notifyPlaybackEnded()
+    }
+
+    private func resetPlaybackState() {
         isSpeaking = false
+        isPaused = false
+        paragraphs = []
+        currentParagraphIndex = 0
+    }
+
+    private func notifyPlaybackEnded() {
         onSpeakingStateChanged?(false)
+        onPlaybackStateChanged?(.idle)
     }
 }

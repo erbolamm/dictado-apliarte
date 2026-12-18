@@ -67,16 +67,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 startDictation()
             }
         }
-        controller.onSpeakerTapped = { [weak controller] in
+        let triggerClipboardRead: () -> Void = { [weak controller] in
             if let notice = speaker.toggle() {
                 controller?.showTransientNotice(notice.message, title: notice.title)
             }
         }
+
+        controller.onSpeakerTapped = triggerClipboardRead
+        controller.onStopReadingTapped = {
+            speaker.stop()
+        }
+        controller.onPauseResumeTapped = {
+            speaker.togglePause()
+        }
+        controller.onPreviousParagraphTapped = {
+            speaker.previousParagraph()
+        }
+        controller.onNextParagraphTapped = {
+            speaker.nextParagraph()
+        }
         controller.onSpeedTapped = {
             speaker.cycleSpeed()
         }
-        speaker.onSpeakingStateChanged = { [weak controller] isSpeaking in
-            controller?.setSpeakingState(isSpeaking)
+        speaker.onPlaybackStateChanged = { [weak controller, weak panel] state in
+            controller?.setPlaybackState(state)
+            panel?.setExpanded(engine.isRecording || state.isSpeaking, animated: true)
             refreshStatusBar()
         }
         speaker.onSpeedChanged = { [weak controller] speed in
@@ -89,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcuts.onShortcutTriggered = {
             startDictation()
         }
+        shortcuts.onReadClipboardTriggered = triggerClipboardRead
         shortcuts.onStopToggleRecording = { engine.stopRecording() }
         shortcuts.onCancelRequested = { engine.cancelRecording() }
 
@@ -104,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             controller?.setRecordingState(isRecording: isRecording)
-            panel?.setExpanded(isRecording, animated: true)
+            panel?.setExpanded(isRecording || speaker.isSpeaking, animated: true)
             refreshStatusBar()
         }
         engine.onAudioLevelChanged = { [weak controller] in controller?.updateAudioLevel($0) }
