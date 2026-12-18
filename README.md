@@ -1,23 +1,26 @@
-# 🎙️ Dictado ApliArte para macOS
+# 🎙️ Dictado ApliArte para macOS y Windows x64
 
-> **Dictado local por voz con Whisper (`whisper.cpp`) y lectura en voz alta del portapapeles en macOS, con una pastilla flotante compacta que nunca roba el foco al editor y un icono persistente en la barra de menú superior.**
+> **Dictado local por voz y lectura en voz alta del portapapeles en macOS (Whisper `whisper.cpp`) y Windows x64 (WPF + reconocimiento nativo y voz SAPI), con pastilla y bocadillo flotantes que nunca roban el foco al editor.**
 
 [![Web en Vivo](https://img.shields.io/badge/🌐_Web_en_Vivo-erbolamm.github.io-005fa9.svg)](https://erbolamm.github.io/dictado-apliarte/)
 [![Descarga macOS](https://img.shields.io/badge/⬇️_Descarga_macOS-GitHub_Releases-00467b.svg)](https://github.com/erbolamm/dictado-apliarte/releases/latest)
+[![Descarga Windows x64](https://img.shields.io/badge/⬇️_Descarga_Windows_x64-v1.2.0-0078d4.svg)](https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip)
 [![ia.apliarte.com](https://img.shields.io/badge/🎓_ia.apliarte.com-Cursos_&_Noticias_Gratis-10b981.svg)](https://ia.apliarte.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-005fa9.svg)](https://opensource.org/licenses/MIT)
 [![GitHub Stars](https://img.shields.io/github/stars/erbolamm/dictado-apliarte?style=social)](https://github.com/erbolamm/dictado-apliarte)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-303030.svg)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-ARM64-5ecef5.svg)
+![Windows x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078d4.svg)
 
-Aplicación gratuita de **ApliArte**: **dictado y transcripción 100 % locales y cero telemetría**. Todo el audio y el texto se procesan íntegramente en tu Mac; la única conexión externa opcional ocurre si eliges descargar manualmente un modelo Whisper desde Hugging Face.
+Aplicación gratuita de **ApliArte**: **dictado y transcripción 100 % locales y cero telemetría**. Todo el audio y el texto se procesan íntegramente en tu equipo (macOS o Windows x64); la única conexión externa opcional ocurre en macOS si eliges descargar manualmente un modelo Whisper desde Hugging Face.
 
 ---
 
 ## 🌐 Enlaces Oficiales del Ecosistema
 
 - 🚀 **Web Oficial en Vivo**: [https://erbolamm.github.io/dictado-apliarte/](https://erbolamm.github.io/dictado-apliarte/)
-- ⬇️ **Descarga directa macOS**: [https://github.com/erbolamm/dictado-apliarte/releases/latest](https://github.com/erbolamm/dictado-apliarte/releases/latest)
+- ⬇️ **Descarga directa macOS (Apple Silicon ARM64)**: [https://github.com/erbolamm/dictado-apliarte/releases/latest](https://github.com/erbolamm/dictado-apliarte/releases/latest)
+- ⬇️ **Descarga directa Windows x64 (v1.2.0)**: [https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip](https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip)
 - 🔒 **Política de Privacidad**: [https://erbolamm.github.io/dictado-apliarte/privacidad.html](https://erbolamm.github.io/dictado-apliarte/privacidad.html)
 - 🏢 **Oficina ApliArte**: [https://erbolamm.github.io/oficina-apliarte/](https://erbolamm.github.io/oficina-apliarte/)
 - 🤖 **Fábrica de Agentes**: [https://erbolamm.github.io/FabricaDeAgentesApliarte/](https://erbolamm.github.io/FabricaDeAgentesApliarte/)
@@ -75,7 +78,28 @@ open -a DictadoApliArte
 
 Si cambia el identificador de la aplicación o se usa firma ad-hoc, puede ser necesario volver a conceder permisos en Ajustes del Sistema después de reinstalar.
 
-## Uso básico
+## Instalación en Windows x64
+
+### Descarga directa (Windows 10 / 11 x64)
+
+1. Descarga el paquete autocontenido (incluye .NET 9, no necesita instalar runtime adicional):
+   - **[DictadoApliArte-Windows-x64.zip (v1.2.0)](https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip)** (57,033,136 bytes)
+   - SHA-256: `01cb78b7662ef895e58e068bcfa2647dadf77e3e544d6b457aea6cacd7673b99`
+   - Verificación opcional en PowerShell:
+     ```powershell
+     Get-FileHash DictadoApliArte-Windows-x64.zip -Algorithm SHA256
+     ```
+2. Descomprime el archivo y ejecuta `DictadoApliArte.exe`. Si SmartScreen muestra un aviso, pulsa **Más información → Ejecutar de todas formas**.
+3. **Requisitos locales de Windows**: requiere el **reconocimiento de voz de escritorio de Windows en español** (preferencia `es-ES`) para dictar y una **voz SAPI** instalada para leer el portapapeles.
+
+### Uso rápido en Windows x64
+
+- **Dictar**: pulsa y suelta **Ctrl derecho dos veces** (`Ctrl derecho ×2`) para iniciar o terminar el dictado. Al finalizar se pega con `Ctrl+V` en la ventana activa y se restaura el portapapeles tras 700 ms si no cambió.
+- **Leer portapapeles**: pulsa **Ctrl derecho tres veces** (`Ctrl derecho ×3`) para leer el portapapeles por párrafos con la pastilla flotante sin foco (`⏮`, `Ⅱ`/`▶`, `⏭`, `■`) y el **bocadillo flotante de lectura** con controles **`A−` / `A+`** (tamaño guardado en `%LOCALAPPDATA%\DictadoApliArte.font`).
+- **Salir**: pulsa **`×`** en la pastilla flotante.
+- **Compilación desde código fuente y pruebas**: consulta [`windows/README.md`](windows/README.md).
+
+## Uso básico (macOS)
 
 ### Elegir modelo y dictar
 
@@ -159,16 +183,16 @@ El proyecto es y será 100 % gratuito y de código abierto. Si te resulta útil 
 <summary>🌐 <strong>Multilingual Note / Nota Multilingüe / Note Multilingue / Mehrsprachiger Hinweis</strong></summary>
 
 ### English
-Dictado ApliArte is a free, open-source macOS app for 100% local voice dictation powered by `whisper.cpp` (non-activating floating pill that never steals editor focus) and on-demand Spanish clipboard reading, with zero telemetry. MIT licensed. Official site: https://erbolamm.github.io/dictado-apliarte/
+Dictado ApliArte is a free, open-source macOS & Windows x64 app for 100% local voice dictation (powered by `whisper.cpp` on macOS and native desktop speech recognition on Windows, with a non-activating floating pill and reading bubble that never steal editor focus) and on-demand Spanish clipboard reading, with zero telemetry. MIT licensed. Official site: https://erbolamm.github.io/dictado-apliarte/
 
 ### Español
-Dictado ApliArte es una aplicación gratuita y de código abierto para macOS de dictado local por voz con `whisper.cpp` (pastilla flotante que nunca roba el foco al editor) y lectura bajo demanda del portapapeles en español, con cero telemetría. Bajo licencia MIT. Web oficial: https://erbolamm.github.io/dictado-apliarte/
+Dictado ApliArte es una aplicación gratuita y de código abierto para macOS y Windows x64 de dictado local por voz (`whisper.cpp` en macOS y reconocimiento nativo en Windows, con pastilla y bocadillo flotantes que nunca roban el foco al editor) y lectura bajo demanda del portapapeles en español, con cero telemetría. Bajo licencia MIT. Web oficial: https://erbolamm.github.io/dictado-apliarte/
 
 ### Français
-Dictado ApliArte est une application macOS gratuite et open-source de dictée vocale 100 % locale avec `whisper.cpp` (pastille flottante qui ne vole jamais le focus de l'éditeur) et lecture à la demande du presse-papiers en espagnol, sans aucune télémétrie. Sous licence MIT. Site officiel : https://erbolamm.github.io/dictado-apliarte/
+Dictado ApliArte est une application macOS et Windows x64 gratuite et open-source de dictée vocale 100 % locale (`whisper.cpp` sur macOS et reconnaissance vocale native sur Windows, avec pastille et bulle flottantes qui ne volent jamais le focus de l'éditeur) et lecture à la demande du presse-papiers en espagnol, sans aucune télémétrie. Sous licence MIT. Site officiel : https://erbolamm.github.io/dictado-apliarte/
 
 ### Deutsch
-Dictado ApliArte ist eine kostenlose Open-Source-App für macOS für 100 % lokale Sprachdiktate mit `whisper.cpp` (schwebendes Bedienfeld, das niemals den Fokus des Editors stiehlt) und spanisches Vorlesen der Zwischenablage auf Abruf, ganz ohne Telemetrie. Unter MIT-Lizenz. Offizielle Website: https://erbolamm.github.io/dictado-apliarte/
+Dictado ApliArte ist eine kostenlose Open-Source-App für macOS und Windows x64 für 100 % lokale Sprachdiktate (`whisper.cpp` unter macOS und native Spracherkennung unter Windows, mit schwebendem Bedienfeld und Leseblase, die niemals den Fokus des Editors stehlen) und spanisches Vorlesen der Zwischenablage auf Abruf, ganz ohne Telemetrie. Unter MIT-Lizenz. Offizielle Website: https://erbolamm.github.io/dictado-apliarte/
 
 </details>
 

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dictado ApliArte para macOS — Dictado local con Whisper y lectura del portapapeles</title>
-  <meta name="description" content="Aplicación gratuita y de código abierto para macOS: dictado local por voz con Whisper sin robar el foco, lectura del portapapeles en español y 100 % privada.">
+  <title>Dictado ApliArte para macOS y Windows — Dictado local por voz y lectura del portapapeles</title>
+  <meta name="description" content="Aplicación gratuita y de código abierto para macOS y Windows x64: dictado local por voz sin robar el foco, lectura del portapapeles en español y 100 % privada.">
   <meta name="theme-color" content="#fdfdfd" id="metaThemeColor">
 
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -14,16 +14,16 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
   <meta property="og:site_name" content="Dictado ApliArte">
-  <meta property="og:title" content="Dictado ApliArte para macOS — Dictado local con Whisper">
-  <meta property="og:description" content="Dicta en cualquier editor sin perder el foco y escucha el texto copiado en español bajo demanda. 100 % local, gratuito y de código abierto (MIT).">
+  <meta property="og:title" content="Dictado ApliArte para macOS y Windows — Dictado local por voz">
+  <meta property="og:description" content="Dicta en cualquier editor sin perder el foco y escucha el texto copiado en español bajo demanda en macOS y Windows x64. 100 % local, gratuito y de código abierto (MIT).">
   <meta property="og:image" content="assets/imagen-compartir-web-1200x630.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Dictado ApliArte para macOS — ApliArte">
+  <meta property="og:image:alt" content="Dictado ApliArte para macOS y Windows — ApliArte">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Dictado ApliArte para macOS — Dictado local con Whisper">
-  <meta name="twitter:description" content="Dictado local por voz con whisper.cpp sin robar foco y lectura del portapapeles en español. Cero nube, cero telemetría.">
+  <meta name="twitter:title" content="Dictado ApliArte para macOS y Windows — Dictado local por voz">
+  <meta name="twitter:description" content="Dictado local por voz sin robar foco y lectura del portapapeles en español para macOS y Windows x64. Cero nube, cero telemetría.">
   <meta name="twitter:image" content="assets/imagen-compartir-web-1200x630.png">
 
   <script>
@@ -887,7 +887,7 @@
       <a class="brand" href="#inicio">
         <img class="brand-logo" src="assets/logo-apliarte-original.svg" alt="Logotipo de ApliArte" width="32" height="32">
         <span>Dictado ApliArte</span>
-        <span class="brand-tag">macOS</span>
+        <span class="brand-tag">macOS · Windows</span>
       </a>
 
       <nav class="nav-links" aria-label="Navegación principal">
@@ -919,21 +919,24 @@
             </div>
           </div>
 
-          <h1>Dictado local con <span class="text-accent">Whisper</span> que nunca roba el foco</h1>
+          <h1>Dictado local por voz que <span class="text-accent">nunca roba el foco</span></h1>
           <p class="subtitle">
-            Transcribe tu voz directamente donde está tu cursor en macOS y escucha el texto del portapapeles en español bajo demanda. Sin nube, sin cuentas y sin telemetría.
+            Transcribe tu voz directamente donde está tu cursor en macOS (Whisper) y Windows x64 (reconocimiento nativo), y escucha el texto del portapapeles en español bajo demanda. Sin nube, sin cuentas y sin telemetría.
           </p>
 
           <div class="hero-actions">
             <a class="btn-primary" href="https://github.com/erbolamm/dictado-apliarte/releases/latest" data-gh-path="/releases/latest">
               Descargar para macOS (Gratis)
             </a>
+            <a class="btn-primary" href="https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip">
+              Descargar para Windows x64 (Gratis)
+            </a>
             <a class="btn-secondary" href="https://github.com/erbolamm/dictado-apliarte" data-gh-path="">
               Ver código en GitHub
             </a>
           </div>
           <p class="req-note">
-            Binario precompilado para <strong>macOS 13+ Apple Silicon (M1–M4)</strong> · Mac Intel: compilación local en 1 comando · Requiere <code>whisper.cpp</code> vía Homebrew.
+            <strong>macOS 13+ Apple Silicon (M1–M4)</strong> (requiere <code>whisper.cpp</code> vía Homebrew; Intel compilable en 1 comando) · <strong>Windows 10/11 x64</strong> autocontenido (sin instalar .NET, requiere reconocimiento de voz en español y voz SAPI).
           </p>
         </div>
 
@@ -1050,15 +1053,16 @@
 
     <section id="instalacion">
       <span class="section-eyebrow">Puesta en marcha</span>
-      <h2>Instalación en 3 pasos</h2>
-      <p class="section-lead">En menos de dos minutos tendrás el dictado local funcionando en tu Mac.</p>
+      <h2>Instalación en macOS y Windows x64</h2>
+      <p class="section-lead">En menos de dos minutos tendrás el dictado local y la lectura del portapapeles funcionando en tu equipo.</p>
 
+      <h3 style="margin: 0 0 14px; font-size: 1.15rem;">macOS (Apple Silicon e Intel)</h3>
       <div class="steps">
         <div class="step">
           <div class="step-num">1</div>
           <div>
             <h3>Instala el motor local <code>whisper-cli</code> con Homebrew</h3>
-            <p>Dictado ApliArte utiliza <code>whisper.cpp</code> localmente para transcribir tu voz sin conexión a Internet.</p>
+            <p>En macOS, Dictado ApliArte utiliza <code>whisper.cpp</code> localmente para transcribir tu voz sin conexión a Internet.</p>
             <div class="cmd-row">
               <code>brew install whisper.cpp</code>
               <button class="copy-btn" type="button" data-copy="brew install whisper.cpp">Copiar</button>
@@ -1101,19 +1105,65 @@
           </div>
         </div>
       </div>
+
+      <h3 id="instalacion-windows" style="margin: 32px 0 14px; font-size: 1.15rem;">Windows 10 / 11 (x64)</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>
+            <h3>Descarga y descomprime <code>DictadoApliArte-Windows-x64.zip</code></h3>
+            <p>
+              Descarga el paquete autocontenido de Windows x64 (incluye .NET 9, no requiere instalar runtime externo):
+              <a href="https://github.com/erbolamm/dictado-apliarte/releases/download/v1.2.0/DictadoApliArte-Windows-x64.zip"><strong>DictadoApliArte-Windows-x64.zip (v1.2.0 · 54,4 MB)</strong></a>.
+            </p>
+            <p>Comprueba opcionalmente su integridad SHA-256 en PowerShell:</p>
+            <div class="cmd-row">
+              <code>Get-FileHash DictadoApliArte-Windows-x64.zip -Algorithm SHA256</code>
+              <button class="copy-btn" type="button" data-copy="Get-FileHash DictadoApliArte-Windows-x64.zip -Algorithm SHA256">Copiar</button>
+            </div>
+            <div class="cmd-row">
+              <code>01cb78b7662ef895e58e068bcfa2647dadf77e3e544d6b457aea6cacd7673b99</code>
+              <button class="copy-btn" type="button" data-copy="01cb78b7662ef895e58e068bcfa2647dadf77e3e544d6b457aea6cacd7673b99">Copiar SHA-256</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>
+            <h3>Ejecuta <code>DictadoApliArte.exe</code> y verifica la voz en español</h3>
+            <p>
+              Extrae el ZIP y ejecuta <code>DictadoApliArte.exe</code>. Si Windows SmartScreen muestra un aviso por no tener certificado comercial, pulsa <strong>Más información → Ejecutar de todas formas</strong>.
+            </p>
+            <p>
+              Requiere el <strong>reconocimiento de voz de escritorio de Windows en español</strong> (preferencia <code>es-ES</code>) para dictar y una <strong>voz SAPI</strong> instalada para leer el portapapeles.
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>
+            <h3>Atajos de teclado y bocadillo flotante en Windows</h3>
+            <p>
+              Pulsa <strong>Ctrl derecho ×2</strong> para iniciar o finalizar el dictado (pega con <code>Ctrl+V</code> en la ventana activa y restaura el portapapeles). Pulsa <strong>Ctrl derecho ×3</strong> para leer el portapapeles por párrafos con el bocadillo flotante sin foco, controles de reproducción y ajuste de tamaño <strong>A− / A+</strong> (guardado en <code>%LOCALAPPDATA%\DictadoApliArte.font</code>). Pulsa <strong>×</strong> en la pastilla para salir.
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="privacidad">
       <div class="privacy-box">
         <div>
           <span class="section-eyebrow">Arquitectura local-first</span>
-          <h2>Privacidad verificable: 100 % en tu Mac</h2>
+          <h2>Privacidad verificable: 100 % en tu equipo</h2>
           <p class="section-lead" style="margin-bottom:0">
-            Tu voz y tus textos jamás salen de tu equipo. Código abierto bajo licencia MIT para que puedas auditar cada línea.
+            Tu voz y tus textos jamás salen de tu ordenador, tanto en macOS como en Windows x64. Código abierto bajo licencia MIT para que puedas auditar cada línea.
           </p>
           <ul class="privacy-list">
-            <li>Audio temporal en carpeta privada (<code>0700</code>), eliminado automáticamente al terminar o cancelar.</li>
-            <li>Cero analíticas, cero cuentas y cero servidores remotos; única descarga opcional si eliges bajar un modelo GGML desde Hugging Face.</li>
+            <li>Procesamiento 100 % local: audio temporal en carpeta privada (<code>0700</code>) en macOS con <code>whisper.cpp</code> y reconocimiento nativo local en Windows.</li>
+            <li>Cero analíticas, cero cuentas y cero servidores remotos; única descarga opcional en macOS si eliges bajar un modelo GGML desde Hugging Face.</li>
             <li>Portapapeles preservado tras pegar y lectura en voz alta estrictamente bajo demanda.</li>
             <li>Avisos de permisos por webhook local desactivados de fábrica y restringidos a loopback (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>).</li>
           </ul>
@@ -1135,7 +1185,7 @@
             <span>Dictado ApliArte</span>
           </div>
           <p style="margin:0; max-width:360px;">
-            Aplicación gratuita y de código abierto de ApliArte para dictado local con Whisper y lectura del portapapeles en macOS.
+            Aplicación gratuita y de código abierto de ApliArte para dictado local por voz y lectura del portapapeles en macOS y Windows x64.
           </p>
         </div>
 
