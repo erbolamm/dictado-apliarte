@@ -62,11 +62,11 @@ public sealed class AssistantNotifier
 
     public static Uri? ResolveConfiguredEndpoint(Preferences options, Func<string, string?>? getEnv = null)
     {
+        if (!options.AssistantAlertsEnabled) return null;
+
         var env = (getEnv ?? Environment.GetEnvironmentVariable)("DICTADO_ALERT_URL");
         if (!string.IsNullOrWhiteSpace(env))
             return ValidateLocalEndpoint(env);
-
-        if (!options.AssistantAlertsEnabled) return null;
 
         var configured = string.IsNullOrWhiteSpace(options.AssistantAlertUrl)
             ? DefaultEndpoint

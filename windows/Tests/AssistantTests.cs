@@ -39,17 +39,20 @@ public class AssistantTests
         var options = new Preferences();
         Assert.Null(AssistantNotifier.ResolveConfiguredEndpoint(options, _ => null));
 
+        // Disabled opt-in must NOT be bypassed by DICTADO_ALERT_URL.
+        Assert.Null(AssistantNotifier.ResolveConfiguredEndpoint(options, k =>
+            k == "DICTADO_ALERT_URL" ? "http://localhost:8791/api/chat?agent=asistente-windows" : null));
+
         options.AssistantAlertsEnabled = true;
         var resolved = AssistantNotifier.ResolveConfiguredEndpoint(options, _ => null);
         Assert.Equal(AssistantNotifier.DefaultEndpoint, resolved?.AbsoluteUri);
 
-        // Env override works even when JSON toggle is off, provided it is loopback-only.
-        options.AssistantAlertsEnabled = false;
+        // When opt-in is enabled, a valid loopback DICTADO_ALERT_URL overrides the configured URL.
         var envUri = AssistantNotifier.ResolveConfiguredEndpoint(options, k =>
             k == "DICTADO_ALERT_URL" ? "http://localhost:8791/api/chat?agent=asistente-windows" : null);
         Assert.Equal("http://localhost:8791/api/chat?agent=asistente-windows", envUri?.AbsoluteUri);
 
-        // Non-loopback env override is rejected.
+        // Non-loopback env override is still rejected even when opt-in is enabled.
         Assert.Null(AssistantNotifier.ResolveConfiguredEndpoint(options, k =>
             k == "DICTADO_ALERT_URL" ? "https://evil.example/hook" : null));
     }
