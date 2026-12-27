@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Dictado;
 
@@ -66,11 +69,12 @@ public static class WhisperCatalog
     public static WhisperModelSpec? FindBySlug(string? slug) =>
         All.FirstOrDefault(m => string.Equals(m.Slug, slug, StringComparison.OrdinalIgnoreCase));
 
-    public static WhisperModelSpec? FindByPath(string? path)
+    public static WhisperModelSpec? FindByPath(string? path, IReadOnlyList<WhisperModelSpec>? catalog = null)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
         var name = Path.GetFileName(path);
-        return All.FirstOrDefault(m => string.Equals(m.Filename, name, StringComparison.OrdinalIgnoreCase));
+        var items = catalog ?? All;
+        return items.FirstOrDefault(m => string.Equals(m.Filename, name, StringComparison.OrdinalIgnoreCase));
     }
 
     public static readonly WhisperModelId[] DiscoveryOrder =
@@ -82,6 +86,8 @@ public static class WhisperCatalog
         WhisperModelId.LargeV3Turbo
     ];
 }
+
+public sealed record ModelResolutionResult(string? ModelPath, bool CorruptedCatalogModel);
 
 public sealed record HardwareProfile(
     long TotalRamBytes,
@@ -157,15 +163,18 @@ public sealed class WhisperPathResolver
     public string ModelsDirectory { get; }
     readonly Func<string, string?> getEnv;
     readonly IReadOnlyList<string> extraCliDirectories;
+    readonly IReadOnlyList<WhisperModelSpec> catalog;
 
     public WhisperPathResolver(
         string modelsDirectory,
         Func<string, string?>? getEnv = null,
-        IEnumerable<string>? extraCliDirectories = null)
+        IEnumerable<string>? extraCliDirectories = null,
+        IReadOnlyList<WhisperModelSpec>? catalog = null)
     {
         ModelsDirectory = modelsDirectory;
         this.getEnv = getEnv ?? Environment.GetEnvironmentVariable;
         this.extraCliDirectories = extraCliDirectories?.Where(d => !string.IsNullOrWhiteSpace(d)).ToArray() ?? [];
+        this.catalog = catalog ?? WhisperCatalog.All;
     }
 
     public static string DefaultModelsDirectory => Path.Combine(
@@ -175,18 +184,19 @@ public sealed class WhisperPathResolver
 
     public string ModelLocation(WhisperModelSpec spec) => Path.Combine(ModelsDirectory, spec.Filename);
 
+    /// <summary>
+    /// Fail-closed check: verifies a cached catalog model exists, matches exact size, and passes SHA-256.
+    /// </summary>
     public bool IsInstalled(WhisperModelSpec spec)
     {
         var path = ModelLocation(spec);
-        if (!IsMultilingualModelFile(path)) return false;
-        try { return new FileInfo(path).Length == spec.SizeBytes; }
-        catch (IOException) { return false; }
+        return VerifySpecFile(path, spec);
     }
 
     public HashSet<WhisperModelId> InstalledModels()
     {
         var set = new HashSet<WhisperModelId>();
-        foreach (var spec in WhisperCatalog.All)
+        foreach (var spec in catalog)
             if (IsInstalled(spec)) set.Add(spec.Id);
         return set;
     }
@@ -219,24 +229,95 @@ public sealed class WhisperPathResolver
         return null;
     }
 
-    public string? ResolveModel(string? configuredModel)
+    /// <summary>
+    /// Resolves a usable model path, enforcing fail-closed SHA-256 verification on any recognized catalog model.
+    /// </summary>
+    public string? ResolveModel(string? configuredModel) => ResolveModelWithDiagnostics(configuredModel).ModelPath;
+
+    /// <summary>
+    /// Resolves a verified model path and reports whether a recognized catalog model on disk failed integrity checks.
+    /// </summary>
+    public ModelResolutionResult ResolveModelWithDiagnostics(string? configuredModel)
     {
+        bool sawCorruptedCatalog = false;
+
         var envModel = getEnv("DICTADO_WHISPER_MODEL")?.Trim().Trim('"');
         if (!string.IsNullOrEmpty(envModel))
-            return IsMultilingualModelFile(envModel) ? envModel : null;
+        {
+            if (VerifyModelFile(envModel, out bool corruptedEnv))
+                return new ModelResolutionResult(envModel, false);
+            return new ModelResolutionResult(null, corruptedEnv);
+        }
 
         if (!string.IsNullOrWhiteSpace(configuredModel))
         {
             var trimmed = configuredModel.Trim().Trim('"');
-            if (IsMultilingualModelFile(trimmed)) return trimmed;
+            if (VerifyModelFile(trimmed, out bool corruptedConfigured))
+                return new ModelResolutionResult(trimmed, false);
+            if (corruptedConfigured)
+                return new ModelResolutionResult(null, true);
         }
 
         foreach (var id in WhisperCatalog.DiscoveryOrder)
         {
-            var candidate = ModelLocation(WhisperCatalog.Get(id));
-            if (IsMultilingualModelFile(candidate)) return candidate;
+            var spec = catalog.FirstOrDefault(m => m.Id == id);
+            if (spec == null) continue;
+            var candidate = ModelLocation(spec);
+            if (!File.Exists(candidate)) continue;
+            if (VerifySpecFile(candidate, spec))
+                return new ModelResolutionResult(candidate, false);
+            sawCorruptedCatalog = true;
         }
-        return null;
+
+        return new ModelResolutionResult(null, sawCorruptedCatalog);
+    }
+
+    /// <summary>
+    /// Fail-closed integrity check for a specific model path. Any file matching a catalog model filename
+    /// MUST match exact expected byte size and SHA-256 digest before use.
+    /// </summary>
+    public bool VerifyModelFile(string path, out bool corruptedCatalogModel)
+    {
+        corruptedCatalogModel = false;
+        if (!IsMultilingualModelFile(path))
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path) && WhisperCatalog.FindByPath(path, catalog) != null)
+                corruptedCatalogModel = true;
+            return false;
+        }
+
+        var spec = WhisperCatalog.FindByPath(path, catalog);
+        if (spec == null) return true;
+
+        bool valid = VerifySpecFile(path, spec);
+        if (!valid) corruptedCatalogModel = true;
+        return valid;
+    }
+
+    public Task<bool> VerifyModelFileAsync(string path, CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return VerifyModelFile(path, out _);
+        }, cancellationToken);
+
+    public static bool VerifySpecFile(string path, WhisperModelSpec spec)
+    {
+        if (!IsMultilingualModelFile(path)) return false;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length != spec.SizeBytes) return false;
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1024 * 1024);
+            byte[] hash = SHA256.HashData(stream);
+            string actual = Convert.ToHexString(hash).ToLowerInvariant();
+            return string.Equals(actual, spec.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static bool IsValidCliFile(string path)

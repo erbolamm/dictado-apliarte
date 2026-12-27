@@ -57,25 +57,34 @@ public class WhisperTests
     }
 
     [Fact]
-    public void PathResolverDiscoversModelsCliAndRejectsEnglishOnly()
+    public void PathResolverDiscoversVerifiedCatalogModelsCliAndRejectsEnglishOnly()
     {
         var dir = Directory.CreateTempSubdirectory("WhisperPaths-");
         try
         {
             var modelsDir = Path.Combine(dir.FullName, "Models");
             Directory.CreateDirectory(modelsDir);
+
+            byte[] validBytes = Encoding.UTF8.GetBytes("verified-small-model-fixture");
+            string validSha = Convert.ToHexString(SHA256.HashData(validBytes)).ToLowerInvariant();
+            var testCatalog = new[]
+            {
+                new WhisperModelSpec(WhisperModelId.Small, "small", "ggml-small.bin",
+                    validBytes.Length, validSha, 8L * WhisperCatalog.GiB, 1_536L * WhisperCatalog.MiB, 4)
+            };
+
             var std = Path.Combine(modelsDir, "ggml-small.bin");
             var custom = Path.Combine(dir.FullName, "custom-multi.bin");
             var englishOnly = Path.Combine(dir.FullName, "ggml-small.en-q5_1.bin");
             var cli = Path.Combine(dir.FullName, "whisper-cli.exe");
 
-            File.WriteAllBytes(std, [1, 2, 3]);
+            File.WriteAllBytes(std, validBytes);
             File.WriteAllBytes(custom, [4, 5]);
             File.WriteAllBytes(englishOnly, [6, 7]);
             File.WriteAllBytes(cli, [0]);
 
             var env = new Dictionary<string, string?>();
-            var resolver = new WhisperPathResolver(modelsDir, k => env.GetValueOrDefault(k), [dir.FullName]);
+            var resolver = new WhisperPathResolver(modelsDir, k => env.GetValueOrDefault(k), [dir.FullName], testCatalog);
 
             Assert.Equal(std, resolver.ResolveModel(null));
             Assert.Equal(custom, resolver.ResolveModel(custom));
@@ -87,6 +96,65 @@ public class WhisperTests
 
             env["DICTADO_WHISPER_MODEL"] = Path.Combine(dir.FullName, "missing.bin");
             Assert.Null(resolver.ResolveModel(custom));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void CachedCatalogModelRejectsCorruptedOrTamperedBytesFailClosed()
+    {
+        var dir = Directory.CreateTempSubdirectory("WhisperTamper-");
+        try
+        {
+            var modelsDir = Path.Combine(dir.FullName, "Models");
+            Directory.CreateDirectory(modelsDir);
+
+            // 1. Real upstream catalog fails closed when a non-empty bogus ggml-small.bin exists on disk.
+            var realCatalogSmall = Path.Combine(modelsDir, "ggml-small.bin");
+            File.WriteAllBytes(realCatalogSmall, Encoding.UTF8.GetBytes("corrupted-non-empty-file"));
+            var defaultResolver = new WhisperPathResolver(modelsDir, _ => null);
+            Assert.False(defaultResolver.IsInstalled(WhisperCatalog.Get(WhisperModelId.Small)));
+            Assert.Null(defaultResolver.ResolveModel(null));
+            Assert.Null(defaultResolver.ResolveModel(realCatalogSmall));
+            var defaultDiag = defaultResolver.ResolveModelWithDiagnostics(realCatalogSmall);
+            Assert.Null(defaultDiag.ModelPath);
+            Assert.True(defaultDiag.CorruptedCatalogModel);
+
+            // 2. Same-size 1-byte tamper of a previously verified cached catalog model fails closed everywhere.
+            byte[] original = Encoding.UTF8.GetBytes("exact-length-verified-whisper-model");
+            string sha = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant();
+            var spec = new WhisperModelSpec(WhisperModelId.Base, "base", "ggml-base.bin",
+                original.Length, sha, 6L * WhisperCatalog.GiB, 768L * WhisperCatalog.MiB, 2);
+            var env = new Dictionary<string, string?>();
+            var resolver = new WhisperPathResolver(modelsDir, k => env.GetValueOrDefault(k), catalog: [spec]);
+            var cachedPath = resolver.ModelLocation(spec);
+
+            File.WriteAllBytes(cachedPath, original);
+            Assert.True(resolver.IsInstalled(spec));
+            Assert.Equal(cachedPath, resolver.ResolveModel(null));
+            Assert.True(resolver.VerifyModelFile(cachedPath, out bool corruptBefore));
+            Assert.False(corruptBefore);
+
+            // Flip a single byte without changing file size.
+            byte[] tampered = (byte[])original.Clone();
+            tampered[0] ^= 0xFF;
+            File.WriteAllBytes(cachedPath, tampered);
+
+            Assert.False(resolver.IsInstalled(spec));
+            Assert.False(resolver.VerifyModelFile(cachedPath, out bool corruptAfter));
+            Assert.True(corruptAfter);
+            var diagAuto = resolver.ResolveModelWithDiagnostics(null);
+            Assert.Null(diagAuto.ModelPath);
+            Assert.True(diagAuto.CorruptedCatalogModel);
+
+            var diagConfigured = resolver.ResolveModelWithDiagnostics(cachedPath);
+            Assert.Null(diagConfigured.ModelPath);
+            Assert.True(diagConfigured.CorruptedCatalogModel);
+
+            env["DICTADO_WHISPER_MODEL"] = cachedPath;
+            var diagEnv = resolver.ResolveModelWithDiagnostics(null);
+            Assert.Null(diagEnv.ModelPath);
+            Assert.True(diagEnv.CorruptedCatalogModel);
         }
         finally { dir.Delete(true); }
     }
@@ -212,6 +280,51 @@ public class WhisperTests
     }
 
     [Fact]
+    public async Task DownloaderTimesOutOnStalledStreamAndCleansUpPartialFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("WhisperDlTimeout-");
+        try
+        {
+            var spec = MakeTestSpec("ggml-stall.bin", 1024, new string('b', 64));
+            using var handler = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new StallingStream()),
+                RequestMessage = new HttpRequestMessage(HttpMethod.Get, spec.DownloadUri)
+            });
+
+            using var dl = new WhisperModelDownloader(
+                dir.FullName,
+                handler,
+                _ => spec.RequiredDiskBytes + 1024,
+                idleReadTimeout: TimeSpan.FromMilliseconds(80));
+
+            var ex = await Assert.ThrowsAsync<ModelDownloadException>(() => dl.DownloadAndVerifyAsync(spec));
+            Assert.Equal(ModelDownloadFailure.Timeout, ex.Failure);
+            Assert.Empty(Directory.GetFiles(dir.FullName, "*.partial"));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void CleanupStalePartialsRemovesOnlyOrphanedPartialFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory("WhisperStalePartial-");
+        try
+        {
+            var stale = Path.Combine(dir.FullName, ".ggml-small.bin.abc123.partial");
+            var model = Path.Combine(dir.FullName, "ggml-small.bin");
+            File.WriteAllBytes(stale, [1, 2, 3]);
+            File.WriteAllBytes(model, [4, 5, 6]);
+
+            int removed = WhisperModelDownloader.CleanupStalePartials(dir.FullName);
+            Assert.Equal(1, removed);
+            Assert.False(File.Exists(stale));
+            Assert.True(File.Exists(model));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task DownloaderCleansUpOnCancellation()
     {
         var dir = Directory.CreateTempSubdirectory("WhisperDlCancel-");
@@ -240,6 +353,25 @@ public class WhisperTests
     sealed class SyncProgress<T>(Action<T> onReport) : IProgress<T>
     {
         public void Report(T value) => onReport(value);
+    }
+
+    sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     sealed class StubHttpHandler : HttpMessageHandler
