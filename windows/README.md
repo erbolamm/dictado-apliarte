@@ -13,12 +13,12 @@ Ejecuta `dist/DictadoApliArte.exe`. Para dictar usa **Whisper local (`whisper-cl
 - **Icono dinámico en la bandeja del sistema**: refleja el estado en vivo y ofrece el menú completo (mostrar/ocultar pastilla, dictar, leer portapapeles, velocidad `1/2/3`, voz de lectura, modo de activación, idioma `es-ES`/`en-US`, submenú de modelos Whisper con recomendación por hardware, sonidos de dictado, abrir al iniciar sesión en `HKCU\...\Run`, ajustes y salir).
 - **Descargador local de modelos Whisper con progreso real y SHA-256**:
   - Catálogo multilingüe (`tiny`, `base`, `small`, `medium`, `large-v3-turbo`) con recomendación automática según RAM, núcleos y espacio libre en disco.
-  - Descarga en streaming HTTPS desde Hugging Face con barra de progreso, porcentaje y MB en vivo, cancelación limpia y verificación obligatoria de tamaño exacto y suma SHA-256 antes de publicar el archivo en `%LOCALAPPDATA%\DictadoApliArte\Models`.
+  - Descarga en streaming HTTPS desde Hugging Face bajo petición explícita en Ajustes o bandeja (nunca automática por un gesto accidental), con barra de progreso, porcentaje, tiempo límite por inactividad de red, cancelación limpia, limpieza de temporales `.partial` y verificación fail-closed de tamaño exacto y suma SHA-256 tanto al descargar como antes de usar cualquier modelo de catálogo en `%LOCALAPPDATA%\DictadoApliArte\Models`.
   - Si `whisper-cli.exe` falla al inicializar GPU en una sesión concreta, reintenta automáticamente en CPU (`-ng`).
   - Admite sobreescritura por variables de entorno `DICTADO_WHISPER_CLI` y `DICTADO_WHISPER_MODEL`.
 - **Sonidos de dictado y apertura al iniciar sesión**: avisos sonoros nativos no bloqueantes activados por defecto y registro por usuario sin privilegios de administrador.
 - **Aviso opcional a `asistente-windows` (solo ventanas normales de escritorio)**:
-  - Desactivado por defecto. Se configura en Ajustes apuntando únicamente a URLs loopback (`http://127.0.0.1:8791/api/chat?agent=asistente-windows`, `localhost` o `[::1]`, sin redirecciones ni credenciales; también configurable vía `DICTADO_ALERT_URL`).
+  - Desactivado por defecto. Solo se habilita tras activar expresamente el opt-in en Ajustes, apuntando únicamente a URLs loopback (`http://127.0.0.1:8791/api/chat?agent=asistente-windows`, `localhost` o `[::1]`, sin redirecciones ni credenciales; con el opt-in activo, `DICTADO_ALERT_URL` puede sobrescribir la URL local).
   - Ofrece botón opcional en la pastilla, acción en la bandeja y atajo opcional `Ctrl + Alt + A` para avisar de diálogos normales del escritorio.
   - **Sin bypass de UAC**: jamás interactúa ni intenta eludir el Escritorio Seguro de UAC, y nunca envía audio ni texto dictado.
 

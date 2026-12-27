@@ -150,7 +150,7 @@ sealed partial class Program
     SpeechRecognitionEngine? engine;
     readonly StringBuilder result = new();
     nint target;
-    bool stopping;
+    bool stopping, verifyingModel;
 
     bool IsDictating() => engine != null || whisper != null;
 
@@ -293,6 +293,7 @@ sealed partial class Program
         SyncSpeedButton();
         Refresh();
         pill.Show();
+        if (!selfTest) _ = InitializeWhisperBackgroundAsync();
     }
 
     static Button MakeBubbleFontButton(string label, string hint, Action click)
@@ -560,7 +561,7 @@ sealed partial class Program
 
     async void Dictate()
     {
-        if (stopping) return;
+        if (stopping || verifyingModel) return;
         if (reader.Active) Stop();
         try
         {
@@ -572,10 +573,17 @@ sealed partial class Program
                 try
                 {
                     string? cliPath = resolver.ResolveCli(options.Cli);
-                    string? modelPath = resolver.ResolveModel(options.Model);
-                    if (cliPath == null || modelPath == null)
-                        throw new IOException("Whisper CLI or model no longer available.");
-                    var text = await recording.Finish(cliPath, modelPath, options.WhisperLanguageCode());
+                    var modelCheck = await Task.Run(() => resolver.ResolveModelWithDiagnostics(options.Model));
+                    if (whisper != recording) return;
+                    if (cliPath == null || modelCheck.ModelPath == null)
+                    {
+                        CancelCapture();
+                        ShowTransient(modelCheck.CorruptedCatalogModel
+                            ? "Modelo Whisper corrupto (SHA-256 inválido) · descárgalo de nuevo"
+                            : "Falta modelo Whisper o whisper-cli.exe · revisa Ajustes");
+                        return;
+                    }
+                    var text = await recording.Finish(cliPath, modelCheck.ModelPath, options.WhisperLanguageCode());
                     if (whisper != recording) return;
                     CancelCapture();
                     Insert(text);
@@ -601,22 +609,32 @@ sealed partial class Program
             if (options.Local)
             {
                 string? cliPath = resolver.ResolveCli(options.Cli);
-                string? modelPath = resolver.ResolveModel(options.Model);
-
-                if (cliPath != null && modelPath != null)
+                if (cliPath != null)
                 {
-                    whisper = new Whisper();
-                    whisper.Start();
-                    AudioCues.PlayStart(options.SoundsEnabled);
-                    Status("Escuchando · Whisper");
-                    return;
-                }
+                    verifyingModel = true;
+                    Status("Verificando modelo…");
+                    ModelResolutionResult modelCheck;
+                    try
+                    {
+                        modelCheck = await Task.Run(() => resolver.ResolveModelWithDiagnostics(options.Model));
+                    }
+                    finally
+                    {
+                        verifyingModel = false;
+                    }
 
-                if (cliPath != null && modelPath == null && activeDownload == null)
-                {
-                    var hardware = Native.DetectHardware(resolver.ModelsDirectory);
-                    var recommended = hardware.Recommend(resolver.InstalledModels()) ?? WhisperCatalog.Get(WhisperModelId.Small);
-                    StartModelDownload(recommended);
+                    if (modelCheck.ModelPath != null)
+                    {
+                        whisper = new Whisper();
+                        whisper.Start();
+                        AudioCues.PlayStart(options.SoundsEnabled);
+                        Status("Escuchando · Whisper");
+                        return;
+                    }
+
+                    ShowTransient(modelCheck.CorruptedCatalogModel
+                        ? "Modelo Whisper corrupto (SHA-256 inválido) · descárgalo en Ajustes"
+                        : "Falta modelo Whisper · descárgalo en Ajustes o bandeja");
                     return;
                 }
             }

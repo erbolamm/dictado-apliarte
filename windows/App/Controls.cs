@@ -41,6 +41,29 @@ sealed partial class Program
     DownloadProgress? lastDownloadProgress;
     Action<DownloadProgress?>? settingsDownloadObserver;
     Action<string>? settingsNoticeObserver;
+    Action? settingsModelsRefreshedObserver;
+    System.Collections.Generic.HashSet<WhisperModelId> verifiedInstalledModels = [];
+    string? verifiedActiveModelPath;
+
+    async Task InitializeWhisperBackgroundAsync()
+    {
+        try
+        {
+            await Task.Run(() => WhisperModelDownloader.CleanupStalePartials(resolver.ModelsDirectory));
+            await RefreshVerifiedModelsAsync();
+        }
+        catch (Exception) { }
+    }
+
+    async Task RefreshVerifiedModelsAsync()
+    {
+        string configured = options.Model;
+        var (installedSet, activePath) = await Task.Run(() =>
+            (resolver.InstalledModels(), resolver.ResolveModel(configured)));
+        verifiedInstalledModels = installedSet;
+        verifiedActiveModelPath = activePath;
+        settingsModelsRefreshedObserver?.Invoke();
+    }
 
     Button IconButton(string glyph, string hint, Action action)
     {
@@ -309,9 +332,9 @@ sealed partial class Program
     {
         var root = new Forms.ToolStripMenuItem("Modelo Whisper");
         var hardware = Native.DetectHardware(resolver.ModelsDirectory);
-        var installed = resolver.InstalledModels();
+        var installed = verifiedInstalledModels;
         var recommended = hardware.Recommend(installed);
-        var activeModel = resolver.ResolveModel(options.Model);
+        var activeModel = verifiedActiveModelPath;
 
         root.DropDownItems.Add(new Forms.ToolStripMenuItem(hardware.FormatSummary()) { Enabled = false });
         if (activeDownload != null)
@@ -342,13 +365,16 @@ sealed partial class Program
                     Path.GetFullPath(resolver.ModelLocation(spec)),
                     StringComparison.OrdinalIgnoreCase)
             };
-            item.Click += (_, _) =>
+            item.Click += async (_, _) =>
             {
-                if (resolver.IsInstalled(captured))
+                if (activeDownload != null) return;
+                bool verified = await Task.Run(() => resolver.IsInstalled(captured));
+                if (verified)
                 {
                     options.Model = resolver.ModelLocation(captured);
                     options.Local = true;
                     Save();
+                    await RefreshVerifiedModelsAsync();
                     ShowTransient($"Modelo activo: {captured.Filename}");
                 }
                 else
@@ -361,18 +387,26 @@ sealed partial class Program
 
         root.DropDownItems.Add(new Forms.ToolStripSeparator());
         var pickFile = new Forms.ToolStripMenuItem("Elegir archivo GGML…") { Enabled = activeDownload == null };
-        pickFile.Click += (_, _) =>
+        pickFile.Click += async (_, _) =>
         {
             var picked = PickFile("Modelos Whisper GGML (*.bin)|*.bin", "Elegir modelo Whisper (.bin)");
             if (picked == null) return;
-            if (!WhisperPathResolver.IsMultilingualModelFile(picked))
+            var (valid, corrupted) = await Task.Run(() =>
             {
-                ShowTransient("El archivo debe ser un modelo GGML multilingüe (.bin)");
+                bool ok = resolver.VerifyModelFile(picked, out bool isCorrupt);
+                return (ok, isCorrupt);
+            });
+            if (!valid)
+            {
+                ShowTransient(corrupted
+                    ? "El archivo no coincide con el tamaño o SHA-256 oficial"
+                    : "El archivo debe ser un modelo GGML multilingüe (.bin)");
                 return;
             }
             options.Model = picked;
             options.Local = true;
             Save();
+            await RefreshVerifiedModelsAsync();
             ShowTransient($"Modelo activo: {Path.GetFileName(picked)}");
         };
         root.DropDownItems.Add(pickFile);
@@ -392,6 +426,7 @@ sealed partial class Program
         if (activeDownload != null) return;
         activeDownload = spec;
         downloadCts = new CancellationTokenSource();
+        var ct = downloadCts.Token;
         lastDownloadProgress = new DownloadProgress(spec, DownloadPhase.Downloading, 0, spec.SizeBytes);
 
         var progress = new Progress<DownloadProgress>(p =>
@@ -412,14 +447,18 @@ sealed partial class Program
 
         try
         {
-            using var downloader = new WhisperModelDownloader(resolver.ModelsDirectory);
-            string verifiedPath = await downloader.DownloadAndVerifyAsync(spec, progress, downloadCts.Token);
+            string verifiedPath = await Task.Run(async () =>
+            {
+                using var downloader = new WhisperModelDownloader(resolver.ModelsDirectory);
+                return await downloader.DownloadAndVerifyAsync(spec, progress, ct).ConfigureAwait(false);
+            }, ct);
             options.Model = verifiedPath;
             options.Local = true;
             Save();
 
             activeDownload = null;
             lastDownloadProgress = null;
+            await RefreshVerifiedModelsAsync();
             settingsDownloadObserver?.Invoke(null);
             settingsNoticeObserver?.Invoke($"Modelo {spec.Slug} descargado y verificado por SHA-256.");
             ShowTransient($"Modelo {spec.Slug} verificado y listo");
@@ -428,6 +467,7 @@ sealed partial class Program
         {
             activeDownload = null;
             lastDownloadProgress = null;
+            await RefreshVerifiedModelsAsync();
             settingsDownloadObserver?.Invoke(null);
             settingsNoticeObserver?.Invoke("Descarga cancelada.");
             ShowTransient("Descarga cancelada");
@@ -436,6 +476,7 @@ sealed partial class Program
         {
             activeDownload = null;
             lastDownloadProgress = null;
+            await RefreshVerifiedModelsAsync();
             settingsDownloadObserver?.Invoke(null);
             string msg = ex is ModelDownloadException ? ex.Message : $"Error al descargar el modelo: {ex.Message}";
             settingsNoticeObserver?.Invoke(msg);
@@ -499,6 +540,7 @@ sealed partial class Program
         {
             settingsDownloadObserver = null;
             settingsNoticeObserver = null;
+            settingsModelsRefreshedObserver = null;
             settings = null;
         };
 
@@ -599,7 +641,7 @@ sealed partial class Program
         // --- Whisper local y descargador ---
         Section("WHISPER LOCAL Y DESCARGA VERIFICADA (SHA-256)");
         var hardware = Native.DetectHardware(resolver.ModelsDirectory);
-        var installed = resolver.InstalledModels();
+        var installed = verifiedInstalledModels;
         var recommended = hardware.Recommend(installed);
 
         var hwLabel = new TextBlock
@@ -697,11 +739,14 @@ sealed partial class Program
             PathWithBrowse(model, "Modelos Whisper GGML (*.bin)|*.bin", "Seleccionar modelo Whisper (.bin)"));
 
         // Wire download button click now that model textbox exists
-        downloadBtn.Click += (_, _) =>
+        downloadBtn.Click += async (_, _) =>
         {
             if (activeDownload != null) return;
             var spec = modelSpecs[Math.Clamp(modelSelector.SelectedIndex, 0, modelSpecs.Length - 1)];
-            if (resolver.IsInstalled(spec))
+            downloadBtn.IsEnabled = false;
+            dlProgressLabel.Text = $"Verificando {spec.Slug} en disco…";
+            bool verified = await Task.Run(() => resolver.IsInstalled(spec));
+            if (verified)
             {
                 string path = resolver.ModelLocation(spec);
                 model.Text = path;
@@ -709,12 +754,26 @@ sealed partial class Program
                 options.Model = path;
                 options.Local = true;
                 Save();
-                dlProgressLabel.Text = $"Modelo {spec.Slug} ya instalado y activado.";
+                await RefreshVerifiedModelsAsync();
+                downloadBtn.IsEnabled = true;
+                dlProgressLabel.Text = $"Modelo {spec.Slug} verificado por SHA-256 y activado.";
                 return;
             }
             mode.SelectedIndex = 1;
             StartModelDownload(spec);
         };
+
+        void RefreshModelDropdown()
+        {
+            installed = verifiedInstalledModels;
+            recommended = hardware.Recommend(installed);
+            int prevIdx = modelSelector.SelectedIndex;
+            modelSelector.ItemsSource = modelSpecs.Select(FormatModelChoice).ToArray();
+            modelSelector.SelectedIndex = Math.Clamp(prevIdx, 0, modelSpecs.Length - 1);
+            if (!string.IsNullOrWhiteSpace(options.Model)) model.Text = options.Model;
+        }
+        settingsModelsRefreshedObserver = RefreshModelDropdown;
+        _ = RefreshVerifiedModelsAsync();
 
         settingsDownloadObserver = p =>
         {
@@ -724,11 +783,7 @@ sealed partial class Program
                 dlProgressBar.Value = 0;
                 cancelDlBtn.IsEnabled = false;
                 downloadBtn.IsEnabled = true;
-                installed = resolver.InstalledModels();
-                int prevIdx = modelSelector.SelectedIndex;
-                modelSelector.ItemsSource = modelSpecs.Select(FormatModelChoice).ToArray();
-                modelSelector.SelectedIndex = Math.Clamp(prevIdx, 0, modelSpecs.Length - 1);
-                if (!string.IsNullOrWhiteSpace(options.Model)) model.Text = options.Model;
+                RefreshModelDropdown();
                 return;
             }
             dlProgressBar.Visibility = Visibility.Visible;
@@ -776,7 +831,7 @@ sealed partial class Program
         settingsNoticeObserver = msg => notice.Text = msg;
 
         var actionsRow = Row();
-        var saveBtn = Add(actionsRow, "Guardar ajustes", "Guardar y aplicar configuración", () =>
+        var saveBtn = Add(actionsRow, "Guardar ajustes", "Guardar y aplicar configuración", async () =>
         {
             try
             {
@@ -833,10 +888,21 @@ sealed partial class Program
                 }
 
                 Status(status.Text);
-                if (options.Local && (resolver.ResolveCli(options.Cli) == null || resolver.ResolveModel(options.Model) == null))
+                await RefreshVerifiedModelsAsync();
+                if (options.Local)
                 {
-                    notice.Text = "Ajustes guardados. Descarga un modelo o indica whisper-cli.exe; mientras tanto se usará Windows Speech.";
-                    return;
+                    var cliOk = resolver.ResolveCli(options.Cli) != null;
+                    var check = await Task.Run(() => resolver.ResolveModelWithDiagnostics(options.Model));
+                    if (check.CorruptedCatalogModel)
+                    {
+                        notice.Text = "Ajustes guardados, pero el modelo Whisper en disco no pasó la verificación SHA-256. Descárgalo de nuevo.";
+                        return;
+                    }
+                    if (!cliOk || check.ModelPath == null)
+                    {
+                        notice.Text = "Ajustes guardados. Descarga un modelo o indica whisper-cli.exe; mientras tanto se usará Windows Speech si falta whisper-cli.exe.";
+                        return;
+                    }
                 }
                 window.Close();
             }
