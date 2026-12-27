@@ -15,7 +15,7 @@ sealed class Whisper : IDisposable
 
     readonly string folder = Directory.CreateTempSubdirectory("Dictado-").FullName;
     readonly CancellationTokenSource cancellation = new();
-    bool opened, processing;
+    bool opened, captured, processing;
 
     static void Send(string command)
     {
@@ -30,15 +30,32 @@ sealed class Whisper : IDisposable
         Send("record dictado");
     }
 
-    public async Task<string> Finish(string cliPath, string modelPath, string languageCode)
+    /// <summary>
+    /// Immediately stops microphone capture, saves the recorded WAV, and closes the MCI audio device.
+    /// Must be called BEFORE any async model verification so the microphone never stays open.
+    /// </summary>
+    public void StopCapture()
     {
+        if (captured) return;
+        var wavPath = Path.Combine(folder, "voz.wav");
+        try
+        {
+            Send("stop dictado");
+            Send($"save dictado \"{wavPath}\"");
+            captured = true;
+        }
+        finally
+        {
+            Close();
+        }
+    }
+
+    public async Task<string> TranscribeAsync(string cliPath, string modelPath, string languageCode)
+    {
+        if (!captured) StopCapture();
         var prefix = Path.Combine(folder, "voz");
         var wavPath = prefix + ".wav";
         var txtPath = prefix + ".txt";
-
-        Send("stop dictado");
-        Send($"save dictado \"{wavPath}\"");
-        Close();
 
         processing = true;
         try

@@ -325,6 +325,106 @@ public class WhisperTests
     }
 
     [Fact]
+    public async Task CoordinatorStopsCaptureBeforeSingleVerifyAndTranscribe()
+    {
+        var steps = new List<string>();
+        int verifyCount = 0;
+
+        var outcome = await WhisperTranscriptionCoordinator.StopVerifyAndTranscribeAsync(
+            stopCapture: () => steps.Add("stop"),
+            resolveCli: () => @"C:\tools\whisper-cli.exe",
+            verifyModelOnce: () =>
+            {
+                verifyCount++;
+                steps.Add("verify");
+                return new ModelResolutionResult(@"C:\models\ggml-small.bin", CorruptedCatalogModel: false);
+            },
+            transcribeAsync: (cli, model) =>
+            {
+                steps.Add($"transcribe:{Path.GetFileName(cli)}:{Path.GetFileName(model)}");
+                return Task.FromResult("hola mundo");
+            });
+
+        Assert.Equal(["stop", "verify", "transcribe:whisper-cli.exe:ggml-small.bin"], steps);
+        Assert.Equal(1, verifyCount);
+        Assert.Equal("hola mundo", outcome.Transcript);
+        Assert.False(outcome.CorruptedCatalogModel);
+        Assert.False(outcome.MissingCliOrModel);
+    }
+
+    [Fact]
+    public async Task CoordinatorStopsCaptureAndFailsClosedWhenCachedModelIsCorrupted()
+    {
+        var dir = Directory.CreateTempSubdirectory("WhisperStopVerify-");
+        try
+        {
+            var modelsDir = Path.Combine(dir.FullName, "Models");
+            Directory.CreateDirectory(modelsDir);
+            var corruptedModel = Path.Combine(modelsDir, "ggml-small.bin");
+            File.WriteAllBytes(corruptedModel, Encoding.UTF8.GetBytes("tampered-model-bytes"));
+
+            var resolver = new WhisperPathResolver(modelsDir, _ => null);
+            // Fast pre-start presence check returns true so mic starts without blocking on hash.
+            Assert.True(resolver.HasCandidateModel(corruptedModel));
+
+            var steps = new List<string>();
+            int verifyCount = 0;
+            bool transcribeCalled = false;
+
+            var outcome = await WhisperTranscriptionCoordinator.StopVerifyAndTranscribeAsync(
+                stopCapture: () => steps.Add("stop"),
+                resolveCli: () => @"C:\tools\whisper-cli.exe",
+                verifyModelOnce: () =>
+                {
+                    verifyCount++;
+                    steps.Add("verify");
+                    return resolver.ResolveModelWithDiagnostics(corruptedModel);
+                },
+                transcribeAsync: (_, _) =>
+                {
+                    transcribeCalled = true;
+                    steps.Add("transcribe");
+                    return Task.FromResult("should-never-run");
+                });
+
+            Assert.Equal(["stop", "verify"], steps);
+            Assert.Equal(1, verifyCount);
+            Assert.False(transcribeCalled);
+            Assert.Null(outcome.Transcript);
+            Assert.True(outcome.CorruptedCatalogModel);
+            Assert.False(outcome.MissingCliOrModel);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void HasCandidateModelRespectsMissingFilesAndEnvOverrideWithoutHashing()
+    {
+        var dir = Directory.CreateTempSubdirectory("WhisperCandidate-");
+        try
+        {
+            var modelsDir = Path.Combine(dir.FullName, "Models");
+            Directory.CreateDirectory(modelsDir);
+            var env = new Dictionary<string, string?>();
+            var resolver = new WhisperPathResolver(modelsDir, k => env.GetValueOrDefault(k));
+
+            Assert.False(resolver.HasCandidateModel(null));
+
+            var englishOnly = Path.Combine(modelsDir, "ggml-small.en.bin");
+            File.WriteAllBytes(englishOnly, [1, 2, 3]);
+            Assert.False(resolver.HasCandidateModel(englishOnly));
+
+            var candidate = Path.Combine(modelsDir, "ggml-small.bin");
+            File.WriteAllBytes(candidate, [1, 2, 3]);
+            Assert.True(resolver.HasCandidateModel(null));
+
+            env["DICTADO_WHISPER_MODEL"] = Path.Combine(dir.FullName, "nonexistent.bin");
+            Assert.False(resolver.HasCandidateModel(candidate));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task DownloaderCleansUpOnCancellation()
     {
         var dir = Directory.CreateTempSubdirectory("WhisperDlCancel-");

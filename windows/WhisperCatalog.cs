@@ -89,6 +89,45 @@ public static class WhisperCatalog
 
 public sealed record ModelResolutionResult(string? ModelPath, bool CorruptedCatalogModel);
 
+public sealed record WhisperTranscriptionOutcome(
+    string? Transcript,
+    bool MissingCliOrModel,
+    bool CorruptedCatalogModel);
+
+/// <summary>
+/// Enforces the dictation stop invariant: close/stop microphone capture FIRST,
+/// then run fail-closed SHA-256 model verification ONCE off the UI thread,
+/// and only then invoke transcription.
+/// </summary>
+public static class WhisperTranscriptionCoordinator
+{
+    public static async Task<WhisperTranscriptionOutcome> StopVerifyAndTranscribeAsync(
+        Action stopCapture,
+        Func<string?> resolveCli,
+        Func<ModelResolutionResult> verifyModelOnce,
+        Func<string, string, Task<string>> transcribeAsync,
+        CancellationToken cancellationToken = default)
+    {
+        stopCapture();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string? cliPath = resolveCli();
+        var modelCheck = await Task.Run(verifyModelOnce, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (cliPath == null || modelCheck.ModelPath == null)
+        {
+            return new WhisperTranscriptionOutcome(
+                Transcript: null,
+                MissingCliOrModel: !modelCheck.CorruptedCatalogModel,
+                CorruptedCatalogModel: modelCheck.CorruptedCatalogModel);
+        }
+
+        string transcript = await transcribeAsync(cliPath, modelCheck.ModelPath).ConfigureAwait(false);
+        return new WhisperTranscriptionOutcome(transcript, MissingCliOrModel: false, CorruptedCatalogModel: false);
+    }
+}
+
 public sealed record HardwareProfile(
     long TotalRamBytes,
     long? AvailableRamBytes,
@@ -227,6 +266,28 @@ public sealed class WhisperPathResolver
             catch (ArgumentException) { }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Fast non-hashing check used at dictation start so microphone capture begins immediately.
+    /// Does NOT replace fail-closed SHA-256 verification before transcription.
+    /// </summary>
+    public bool HasCandidateModel(string? configuredModel)
+    {
+        var envModel = getEnv("DICTADO_WHISPER_MODEL")?.Trim().Trim('"');
+        if (!string.IsNullOrEmpty(envModel))
+            return IsMultilingualModelFile(envModel);
+
+        if (!string.IsNullOrWhiteSpace(configuredModel) && IsMultilingualModelFile(configuredModel.Trim().Trim('"')))
+            return true;
+
+        foreach (var id in WhisperCatalog.DiscoveryOrder)
+        {
+            var spec = catalog.FirstOrDefault(m => m.Id == id);
+            if (spec != null && IsMultilingualModelFile(ModelLocation(spec)))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>

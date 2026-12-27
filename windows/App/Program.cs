@@ -150,7 +150,7 @@ sealed partial class Program
     SpeechRecognitionEngine? engine;
     readonly StringBuilder result = new();
     nint target;
-    bool stopping, verifyingModel;
+    bool stopping;
 
     bool IsDictating() => engine != null || whisper != null;
 
@@ -561,32 +561,40 @@ sealed partial class Program
 
     async void Dictate()
     {
-        if (stopping || verifyingModel) return;
+        if (stopping) return;
         if (reader.Active) Stop();
         try
         {
             if (whisper is Whisper recording)
             {
                 stopping = true;
-                AudioCues.PlayStop(options.SoundsEnabled);
-                Status("Transcribiendo…");
                 try
                 {
-                    string? cliPath = resolver.ResolveCli(options.Cli);
-                    var modelCheck = await Task.Run(() => resolver.ResolveModelWithDiagnostics(options.Model));
-                    if (whisper != recording) return;
-                    if (cliPath == null || modelCheck.ModelPath == null)
-                    {
-                        CancelCapture();
-                        ShowTransient(modelCheck.CorruptedCatalogModel
-                            ? "Modelo Whisper corrupto (SHA-256 inválido) · descárgalo de nuevo"
-                            : "Falta modelo Whisper o whisper-cli.exe · revisa Ajustes");
-                        return;
-                    }
-                    var text = await recording.Finish(cliPath, modelCheck.ModelPath, options.WhisperLanguageCode());
+                    // Stop microphone capture IMMEDIATELY before stop cue or SHA-256 verification.
+                    var outcome = await WhisperTranscriptionCoordinator.StopVerifyAndTranscribeAsync(
+                        stopCapture: () =>
+                        {
+                            recording.StopCapture();
+                            AudioCues.PlayStop(options.SoundsEnabled);
+                            Status("Transcribiendo…");
+                        },
+                        resolveCli: () => resolver.ResolveCli(options.Cli),
+                        verifyModelOnce: () => resolver.ResolveModelWithDiagnostics(options.Model),
+                        transcribeAsync: (cli, model) => recording.TranscribeAsync(cli, model, options.WhisperLanguageCode()));
+
                     if (whisper != recording) return;
                     CancelCapture();
-                    Insert(text);
+                    if (outcome.CorruptedCatalogModel)
+                    {
+                        ShowTransient("Modelo Whisper corrupto (SHA-256 inválido) · descárgalo de nuevo");
+                        return;
+                    }
+                    if (outcome.MissingCliOrModel || outcome.Transcript == null)
+                    {
+                        ShowTransient("Falta modelo Whisper o whisper-cli.exe · revisa Ajustes");
+                        return;
+                    }
+                    Insert(outcome.Transcript);
                 }
                 catch (Exception)
                 {
@@ -611,19 +619,8 @@ sealed partial class Program
                 string? cliPath = resolver.ResolveCli(options.Cli);
                 if (cliPath != null)
                 {
-                    verifyingModel = true;
-                    Status("Verificando modelo…");
-                    ModelResolutionResult modelCheck;
-                    try
-                    {
-                        modelCheck = await Task.Run(() => resolver.ResolveModelWithDiagnostics(options.Model));
-                    }
-                    finally
-                    {
-                        verifyingModel = false;
-                    }
-
-                    if (modelCheck.ModelPath != null)
+                    // Fast non-hashing check so recording begins immediately (no pre-start hash blocking release/cancel).
+                    if (resolver.HasCandidateModel(options.Model))
                     {
                         whisper = new Whisper();
                         whisper.Start();
@@ -632,9 +629,7 @@ sealed partial class Program
                         return;
                     }
 
-                    ShowTransient(modelCheck.CorruptedCatalogModel
-                        ? "Modelo Whisper corrupto (SHA-256 inválido) · descárgalo en Ajustes"
-                        : "Falta modelo Whisper · descárgalo en Ajustes o bandeja");
+                    ShowTransient("Falta modelo Whisper · descárgalo en Ajustes o bandeja");
                     return;
                 }
             }
