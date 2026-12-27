@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,35 +30,77 @@ sealed class Whisper : IDisposable
         Send("record dictado");
     }
 
-    public async Task<string> Finish(Preferences options)
+    public async Task<string> Finish(string cliPath, string modelPath, string languageCode)
     {
         var prefix = Path.Combine(folder, "voz");
+        var wavPath = prefix + ".wav";
+        var txtPath = prefix + ".txt";
+
         Send("stop dictado");
-        Send($"save dictado \"{prefix}.wav\"");
+        Send($"save dictado \"{wavPath}\"");
         Close();
-        var info = new ProcessStartInfo(options.Cli) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] {"-m", options.Model, "-f", prefix + ".wav", "-l", "es", "-otxt", "-of", prefix})
-            info.ArgumentList.Add(arg);
-        using var process = Process.Start(info) ?? throw new IOException();
+
         processing = true;
         try
         {
-            using var registration = cancellation.Token.Register(() =>
+            string[] baseArgs = ["-m", modelPath, "-f", wavPath, "-l", languageCode, "-otxt", "-of", prefix];
+            int exitCode = await RunCliAsync(cliPath, baseArgs);
+            if (exitCode != 0)
             {
-                try { if (!process.HasExited) process.Kill(); }
-                catch (InvalidOperationException) { }
-            });
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0) throw new IOException();
-            return File.ReadAllText(prefix + ".txt").Trim();
+                // Retry on CPU (-ng) if GPU initialization fails on this Windows session.
+                TryDelete(txtPath);
+                string[] cpuArgs = [.. baseArgs, "-ng"];
+                exitCode = await RunCliAsync(cliPath, cpuArgs);
+                if (exitCode != 0) throw new IOException($"whisper-cli exited with code {exitCode}");
+            }
+
+            if (!File.Exists(txtPath)) throw new IOException("whisper-cli did not produce a transcript file.");
+            return (await File.ReadAllTextAsync(txtPath, Encoding.UTF8, cancellation.Token)).Trim();
         }
-        finally { processing = false; Cleanup(); }
+        finally
+        {
+            processing = false;
+            Cleanup();
+        }
+    }
+
+    async Task<int> RunCliAsync(string cliPath, string[] args)
+    {
+        var info = new ProcessStartInfo(cliPath)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+
+        using var process = Process.Start(info) ?? throw new IOException("Failed to start whisper-cli.exe");
+        var drainOut = process.StandardOutput.ReadToEndAsync();
+        var drainErr = process.StandardError.ReadToEndAsync();
+
+        using var registration = cancellation.Token.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
+        });
+
+        await process.WaitForExitAsync(cancellation.Token);
+        _ = await Task.WhenAll(drainOut, drainErr);
+        return process.ExitCode;
     }
 
     void Close()
     {
         if (opened) mciSendString("close dictado", 0, 0, 0);
         opened = false;
+    }
+
+    static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     void Cleanup()

@@ -9,5 +9,9 @@
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="9.0.0" />
     <Compile Include="../Core.cs" />
+    <Compile Include="../WhisperCatalog.cs" />
+    <Compile Include="../WhisperDownloader.cs" />
+    <Compile Include="../AssistantNotifier.cs" />
+    <Compile Include="../LaunchAtLogin.cs" />
   </ItemGroup>
 </Project>
